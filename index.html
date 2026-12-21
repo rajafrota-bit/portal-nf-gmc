@@ -182,7 +182,8 @@ body.espera,body.espera button{cursor:progress}
           <div id="lProd"></div>
           <div class="actions"><button type="button" class="sec" id="addProd">Adicionar produto</button><span class="hint" id="totProd"></span></div>
         </fieldset>
-        <label for="obs">Observação (motivo da solicitação)</label><textarea id="obs" maxlength="1000"></textarea>
+        <label for="motivo">Motivo da solicitação</label><select id="motivo"></select>
+        <label for="obs" id="lObs">Detalhe do motivo (opcional)</label><textarea id="obs" maxlength="900" placeholder="Ex.: cotado a R$ 180,00 e faturado a R$ 210,00"></textarea>
         <div id="boxNfNova" hidden><label for="nfNova">NF do fornecedor (pode anexar agora ou depois)</label><input id="nfNova" type="file" accept=".pdf,.xml,.png,.jpg,.jpeg"></div>
         <p class="err" id="eNova" role="alert" hidden></p>
         <p class="actions"><button id="bNova">Abrir solicitação</button><button type="button" class="sec" id="cancelEd" hidden>Cancelar correção</button></p>
@@ -621,9 +622,9 @@ function folha(cab,linhas,larguras){
 }
 function montarXlsx(lista){
   const sit=i=>i.status==="X"?"Cancelada":i.canc?"Cancelamento solicitado":situacao(i)[0];
-  const f1=folha(["Nº","Abertura","Tipo","Situação","Filial (CNPJ)","Fornecedor","NF de referência","Emissão da NF","Forma de pagamento","Valor da NF","Valor a creditar","Motivo da solicitação","Aberta por","Conclusão","Concluída por","Comentário do fiscal","NF emitida","Valor da NF emitida","Cancelamento","Cancelada por","Motivo do cancelamento","Anexo","Chave de acesso","Justificada em","Justificada por","Justificativa da não emissão","Sem financeiro","Destacar transportador","Transportador","CNPJ do transportador"],
-    lista.map(i=>{const c=i.status==="C",x=i.status==="X";return [i.id,data(i.data),TIPO[i.tipo],sit(i),i.filial,i.forn,i.nf,data(i.emissao),i.pag,dinheiro(i.valor),dinheiro(i.cred),i.obs,i.por,c?data(i.dataC):null,c?i.concPor:null,c?i.obsF:null,c?i.nfE:null,c?dinheiro(i.vE):null,x?data(i.dataX):null,x?i.cancPor:null,x?i.motivoX:null,i.anexo?.nome,i.chave,i.status==="J"?data(i.dataJ):null,i.justPor,i.justJ,i.semFin?(i.semFin==="sim"?"Sim":"Não"):null,i.destacar?(i.destacar==="sim"?"Sim":"Não"):null,i.transp?.nome,i.transp?cnpjFmt(i.transp.cnpj):null]}),
-    [6,12,15,30,28,28,16,14,20,15,16,45,18,12,18,30,16,20,14,18,30,24,48,14,18,45,15,22,30,22]);
+  const f1=folha(["Nº","Abertura","Tipo","Situação","Filial (CNPJ)","Fornecedor","NF de referência","Emissão da NF","Forma de pagamento","Valor da NF","Valor a creditar","Motivo da solicitação","Detalhe do motivo","Aberta por","Conclusão","Concluída por","Comentário do fiscal","NF emitida","Valor da NF emitida","Cancelamento","Cancelada por","Motivo do cancelamento","Anexo","Chave de acesso","Justificada em","Justificada por","Justificativa da não emissão","Sem financeiro","Destacar transportador","Transportador","CNPJ do transportador"],
+    lista.map(i=>{const c=i.status==="C",x=i.status==="X";return [i.id,data(i.data),TIPO[i.tipo],sit(i),i.filial,i.forn,i.nf,data(i.emissao),i.pag,dinheiro(i.valor),dinheiro(i.cred),motivoDe(i.obs).m,motivoDe(i.obs).d,i.por,c?data(i.dataC):null,c?i.concPor:null,c?i.obsF:null,c?i.nfE:null,c?dinheiro(i.vE):null,x?data(i.dataX):null,x?i.cancPor:null,x?i.motivoX:null,i.anexo?.nome,i.chave,i.status==="J"?data(i.dataJ):null,i.justPor,i.justJ,i.semFin?(i.semFin==="sim"?"Sim":"Não"):null,i.destacar?(i.destacar==="sim"?"Sim":"Não"):null,i.transp?.nome,i.transp?cnpjFmt(i.transp.cnpj):null]}),
+    [6,12,15,30,28,28,16,14,20,15,16,34,45,18,12,18,30,16,20,14,18,30,24,48,14,18,45,15,22,30,22]);
   const f2=folha(["Nº","NF de referência","Fornecedor","Filial (CNPJ)","Situação","Produto","Quantidade","Valor unitário","Total do item"],
     lista.flatMap(i=>(i.prods||[]).map(x=>[i.id,i.nf,i.forn,i.filial,sit(i),x.nome,x.qtd,x.unit?{v:x.unit,s:4}:null,dinheiro(x.valor)])),
     [6,16,28,28,30,36,12,15,15]);
@@ -869,8 +870,23 @@ function addProd(p){
 $("addProd").onclick=()=>addProd().focus();
 function limparProds(lista){$("lProd").replaceChildren();(lista?.length?lista:[null]).forEach(addProd);somarProds()}
 
+/* ---------- motivos pré-definidos da solicitação ----------
+   Vão gravados no início da observação ("Motivo: ...", e o detalhe na linha de baixo),
+   para o servidor e a planilha continuarem iguais. */
+const MOTIVOS=[
+  ["Divergência com o pedido",["Preço diferente do pedido / cotação","Quantidade faturada maior que a pedida","Item diferente do pedido (código, marca, aplicação)","Unidade ou embalagem diferente","Item sem pedido de compra / não solicitado"]],
+  ["Problema na entrega",["Produto não entregue ou entregue em parte","Produto avariado ou com defeito","Produto não serve no veículo / fora da especificação","Entrega fora do prazo ou pedido já cancelado"]],
+  ["Problema na nota",["Dados da Raja errados na nota (CNPJ/filial, endereço, IE)","Imposto destacado errado (IBS/CBS, ICMS, IPI)","Nota em duplicidade"]],
+  ["Outros",["Outro motivo"]]];
+const LISTA_MOTIVOS=MOTIVOS.flatMap(g=>g[1]);
+$("motivo").innerHTML='<option value="">Selecione</option>'+MOTIVOS.map(([g,l])=>`<optgroup label="${g}">${l.map(x=>`<option>${x}</option>`).join("")}</optgroup>`).join("");
+function ajustaObs(){const outro=$("motivo").value==="Outro motivo";$("lObs").textContent=outro?"Detalhe do motivo (obrigatório em \"Outro motivo\")":"Detalhe do motivo (opcional)"}
+$("motivo").addEventListener("change",ajustaObs);
+function montarObs(){const m=$("motivo").value,d=$("obs").value.trim();return m?("Motivo: "+m+(d?"\n"+d:"")):d}
+function motivoDe(obs){obs=obs||"";const r=/^Motivo: ([^\n]+)(?:\n([\s\S]*))?$/.exec(obs);return r&&LISTA_MOTIVOS.includes(r[1])?{m:r[1],d:r[2]||""}:{m:"",d:obs}}
+function lerObs(obs){const x=motivoDe(obs);$("motivo").value=x.m;$("obs").value=x.d;ajustaObs()}
 function limparForm(){
-  editando=null;$("fNova").reset();limparXml();limparProds();tipoChange();mostrarTransp();fail("eNova");
+  editando=null;$("fNova").reset();ajustaObs();limparXml();limparProds();tipoChange();mostrarTransp();fail("eNova");
   for(const id of ["valor","cred"])$(id).removeAttribute("aria-invalid");
   $("bNova").textContent="Abrir solicitação";$("cancelEd").hidden=true;$("data").value=br(iso());
 }
@@ -881,7 +897,7 @@ function corrigir(i){
   if(i.chave){nfe={chave:i.chave};travar(true);$("xmlInfo").textContent="Dados vieram do XML. Para incluir outros produtos da nota, envie o XML de novo."}
   limparProds(i.prods);marcarXml();ajustaTirar();
   marcar("semFin",i.semFin);marcar("destacar",i.destacar);mostrarTransp();$("transp").value=i.transp?.cnpj||"";if($("transp").selectedIndex<0)$("transp").value="";
-  $("obs").value=i.obs;$("bNova").textContent="Reenviar ao fiscal";$("cancelEd").hidden=false;
+  lerObs(i.obs);$("bNova").textContent="Reenviar ao fiscal";$("cancelEd").hidden=false;
   flash("Devolvida pelo fiscal: "+i.motivo);show("nova");
 }
 $("cancelEd").onclick=()=>{limparForm();flash();show("pend")};
@@ -890,7 +906,7 @@ $("fNova").onsubmit=async e=>{
   e.preventDefault();
   if(!podeNova())return;
   const v=id=>$(id).value.trim(), {itens,seq}=load();
-  const tipo=v("tipo"), forn=v("forn"), nf=v("nf"), valor=cents(v("valor")), linhas=linhasProd(), prods=linhas.map(x=>({nome:x.nome,qtd:(x.nfq?qtdeXml:qtde)(x.qtd),unit:preco(x.unit),valor:cents(x.valor),...(x.nfq?{nfq:x.nfq,nft:x.nft,un:x.un}:{})})), soma=prods.reduce((t,x)=>t+(x.valor||0),0), cred=tipo==="parcial"?soma:null, obs=v("obs"), filial=v("filial"), emissao=v("emissao"), pag=v("pag");
+  const tipo=v("tipo"), forn=v("forn"), nf=v("nf"), valor=cents(v("valor")), linhas=linhasProd(), prods=linhas.map(x=>({nome:x.nome,qtd:(x.nfq?qtdeXml:qtde)(x.qtd),unit:preco(x.unit),valor:cents(x.valor),...(x.nfq?{nfq:x.nfq,nft:x.nft,un:x.un}:{})})), soma=prods.reduce((t,x)=>t+(x.valor||0),0), cred=tipo==="parcial"?soma:null, obs=montarObs(), filial=v("filial"), emissao=v("emissao"), pag=v("pag");
   const semFin=marcado("semFin"), destacar=marcado("destacar"), transp=destacar==="sim"?listaTransp().find(t=>t.cnpj===v("transp")):null;
   let m="";
   if(!tipo)m="Selecione o tipo de solicitação.";
@@ -909,7 +925,8 @@ $("fNova").onsubmit=async e=>{
   else if(tipo==="parcial"&&soma>=valor)m="Na recusa parcial, a soma dos produtos precisa ser menor que o valor da NF.";
   else if(soma>valor+(nfe?prods.length:0))m="A soma dos produtos não pode passar do valor da NF.";
   else if(!pag)m="Selecione a forma de pagamento.";
-  else if(!obs)m="Explique o motivo no campo de observação.";
+  else if(!v("motivo"))m="Escolha o motivo da solicitação.";
+  else if(v("motivo")==="Outro motivo"&&!v("obs"))m="Em \"Outro motivo\", descreva o motivo no campo de detalhe.";
   else if(itens.some(i=>i.id!==editando&&(i.status==="P"||i.status==="D")&&+i.nf===+nf&&i.forn.toLowerCase()===forn.toLowerCase()))m="Já existe uma solicitação pendente para essa NF e esse fornecedor.";
   fail("eNova",m);if(m)return;
   let arquivo=null;

@@ -1313,7 +1313,9 @@ const FN={comprador:"Comprador",fiscal:"Fiscal",ti:"TI"};
 
 let V=null,VH=null,ACS=null,ST={},ATIVO={},ativo=null,docSel="",grupo="OK",grupoOk=false,abertas=new Set(),limite=60,ordem={k:"prazo",d:-1},ultFiltradas=[],carregando=false,falha="",uAberto=null,versao=0;
 const E=()=>V?V.eu:{gestor:!!(me&&(me.admin||me.funcao==="ti")),fiscal:!!(me&&me.funcao==="fiscal"),acompanha:[],menus:{},pessoa:""};
-const veEquipe=()=>E().gestor||E().acompanha.length>0;
+const veEquipe=()=>E().gestor||E().fiscal||E().acompanha.length>0;
+/* Fiscal consulta as notas dos outros (pendências de cada um), mas só altera as que estão com o Fiscal */
+const soConsulta=n=>E().fiscal&&!E().gestor&&n.com!=="Fiscal";
 
 /* mesma lógica das colunas automáticas da planilha */
 function comQuem(n){const s=ST[n.st];if(!s||s.fim)return "";if(s.com==="Fiscal")return "Fiscal";return n.resp||"(sem responsável)"}
@@ -1339,7 +1341,7 @@ function padrao(k,u){
   if(k==="users"||k==="acessos")return !!u.admin;
   if(k==="cad")return !!u.admin||u.funcao==="fiscal"||u.funcao==="ti";
   if(k==="nova")return !!u.admin||u.funcao==="comprador"||u.funcao==="ti";
-  if(k==="equipe")return !!u.admin||u.funcao==="ti"||u.acomp>0;
+  if(k==="equipe")return !!u.admin||u.funcao==="ti"||u.funcao==="fiscal"||u.acomp>0;
   return true;
 }
 function pode(k){
@@ -1368,10 +1370,10 @@ function somar(){
 }
 function contar(){
   if(!V){$("vnMinhas").textContent="";$("nAtrEq").textContent="";$("subDocs").hidden=true;somar();return []}
-  const vis=visiveis();
-  $("vnMinhas").textContent=vis.length||"";
+  const vis=visiveis(),meu=E().fiscal&&!E().gestor?vis.filter(n=>n.com==="Fiscal"):vis;   /* Fiscal: o número do menu é a fila do Fiscal */
+  $("vnMinhas").textContent=meu.length||"";
   $("nAtrEq").textContent=veEquipe()?(vis.filter(n=>n.atr).length||""):"";
-  renderSubDocs(vis);somar();
+  renderSubDocs(meu);somar();
   return vis;
 }
 /* subtópicos de Minhas notas: um por tipo de documento (NF-e, NFS-e e, se vier, CT-e) */
@@ -1427,6 +1429,7 @@ async function carregar(){
   menu();
   if(ativo){if(!pode(ativo))irPrimeiro();else{$("titulo").textContent=titulo(ativo);render()}}
 }
+let fiscalIni=false;
 function preparar(){
   $("fPesBox").hidden=!veEquipe();
   const vis=visiveis();
@@ -1434,6 +1437,7 @@ function preparar(){
   const pv=$("fPes").value;
   $("fPes").innerHTML='<option value="">Todas as pessoas</option>'+pes.map(p=>`<option>${esc(p)}</option>`).join("");
   if(pes.includes(pv))$("fPes").value=pv;
+  else if(!fiscalIni&&E().fiscal&&!E().gestor&&pes.includes("Fiscal")){$("fPes").value="Fiscal";fiscalIni=true}   /* Fiscal abre na própria fila */
   const sv=$("fSt").value;
   $("fSt").innerHTML='<option value="">Todos</option>'+V.status.filter(s=>!s.fim).map(s=>`<option>${esc(s.n)}</option>`).join("");
   if(ST[sv])$("fSt").value=sv;
@@ -1481,7 +1485,7 @@ function renderLista(vis){
   $("fRegra").innerHTML='<option value="">Todos</option>'+Object.keys(cont).sort().map(r=>`<option value="${r}"${r===rg?" selected":""}>${r} · ${esc(DESC[r]||"")} (${cont[r]})</option>`).join("");
   const filtradas=ultFiltradas=base.filter(n=>(!rg||n.regras.includes(rg))&&(!st||n.st===st)&&(!$("fAtr").checked||n.atr)&&(!de||n.em.slice(0,10)>=de)&&(!ate||n.em.slice(0,10)<=ate)
     &&(!fo||sem(n.forn+" "+n.cnpj+" "+n.cnpj.replace(/\D/g,"")).includes(fo))&&(!q||sem(n.num+" "+n.ped).includes(q)));
-  $("kTit").textContent=E().gestor?(pes?"Com "+pes:"Em aberto na equipe"):veEquipe()?(pes?"Com "+pes:"Com você e quem você acompanha"):"Com você";
+  $("kTit").textContent=E().gestor||E().fiscal?(pes?"Com "+pes:"Em aberto na equipe"):veEquipe()?(pes?"Com "+pes:"Com você e quem você acompanha"):"Com você";
   $("kAberto").textContent=base.length;$("kAtr").textContent=base.filter(n=>n.atr).length;
   $("kAtrBox").classList.toggle("late",base.some(n=>n.atr));
   $("kErro").textContent=base.filter(n=>n.nivel==="ERRO").length;
@@ -1569,6 +1573,7 @@ function detalhe(n){
     ${prob}
     <div class="facts"><div><span>Status</span>${esc(n.st)}: ${esc((ST[n.st]||{}).sig)}</div><div><span>Status desde</span>${dataBR(n.desde)} ${esc(hora(n.desde))}</div><div><span>Setor · responsável</span>${esc(n.setor)} · ${esc(n.resp)}</div><div><span>Fornecedor</span>${esc(n.cnpj)} · ${esc(n.cid)}</div><div><span>Categoria · operação</span>${esc(n.cat)} · ${esc(n.op)}</div><div><span>SEFAZ</span>${esc(n.sefaz)}</div></div>
     <div class="vchave">Chave: ${k}</div>
+    ${soConsulta(n)?`<div class="actions"><button type="button" class="sec" id="c${k}">Fechar</button><span class="hint">Só consulta: esta nota está com <b>${esc(n.com)}</b>. Quem altera é o responsável.</span></div>`:`
     ${n.nivel==="ALERTA"?blocoAlerta(n,k):n.nivel==="ERRO"?blocoErro(n,k):""}
     <div class="row3">
       <div><label for="s${k}">Status</label><select id="s${k}">${opSt}</select></div>
@@ -1584,7 +1589,7 @@ function detalhe(n){
       <div class="row3"><div><label for="tp${k}">Para quem</label><select id="tp${k}"><option value="">Escolha…</option>${opPessoas(n)}</select></div>
         <div style="grid-column:span 2"><label for="tm${k}">Motivo</label><input id="tm${k}" maxlength="200" placeholder="Ex.: Erick está tratando com o fornecedor"></div></div>
       <div class="actions"><button type="button" id="tc${k}">Confirmar transferência</button><button type="button" class="sec" id="tx${k}">Cancelar</button></div>
-    </div>`:""}
+    </div>`:""}`}
     ${h.length?`<div><b style="font-size:12px">Últimas alterações</b><ul class="vhist">${h.map(x=>`<li>${dataBR(x.quando)} ${hora(x.quando)} · ${esc(x.quem)} · ${esc(x.campo)}: ${esc(x.de||"(vazio)")} → ${esc(x.para||"(vazio)")}</li>`).join("")}</ul></div>`:""}
   </div>`;
 }
@@ -1593,6 +1598,7 @@ function ligar(n){
   cab.onclick=()=>{abertas.has(k)?abertas.delete(k):abertas.add(k);render()};
   if(!abertas.has(k))return;
   $("c"+k).onclick=()=>{abertas.delete(k);render()};
+  if(soConsulta(n))return;
   const ns=$("t"+k),nst=$("s"+k);
   const dica=()=>{const r=ns.value!==n.setor?responsavelPor(ns.value,n.fil):"";const s=ST[nst.value]||{};
     const muda=ns.value!==n.setor,km=$("km"+k);$("kmBox"+k).hidden=!muda||!n.resp;
@@ -1801,7 +1807,7 @@ function iniciar(){
   menu();
   return carregar().then(()=>{if(!ativo){const cur=document.querySelector("aside [data-tab][aria-current=page]");if(cur&&cur.hidden)irPrimeiro()}});
 }
-function sair(){versao++;carregando=false;V=null;VH=null;ACS=null;esconder();$("vLista").innerHTML="";$("tEq").innerHTML="";$("lHist").innerHTML="";$("vlAcessos").innerHTML="";abertas.clear()}
+function sair(){versao++;carregando=false;fiscalIni=false;V=null;VH=null;ACS=null;esconder();$("vLista").innerHTML="";$("tEq").innerHTML="";$("lHist").innerHTML="";$("vlAcessos").innerHTML="";abertas.clear()}
 return {iniciar,sair,carregar,menu,somar,esconder,ativo:()=>!!ativo};
 })();
 

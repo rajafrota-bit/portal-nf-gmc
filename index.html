@@ -1470,7 +1470,10 @@ function render(){
 }
 
 /* ---------- Minhas notas ---------- */
-function limparFiltros(){["fForn","fDe","fAte","fBusca","fSt","fPes","fRegra"].forEach(id=>$(id).value="");$("fAtr").checked=false;limite=60}
+/* "Emissão de" começa nos últimos 45 dias (a pessoa pode mudar ou apagar); "Limpar filtros" volta a esse padrão */
+const DIAS_EMISSAO=45;
+function dePadrao(){const d=new Date();d.setDate(d.getDate()-DIAS_EMISSAO);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function limparFiltros(){["fForn","fDe","fAte","fBusca","fSt","fPes","fRegra"].forEach(id=>$(id).value="");$("fDe").value=dePadrao();$("fAtr").checked=false;limite=60}
 $("vLimpar").onclick=()=>{limparFiltros();render()};
 ["fForn","fDe","fAte","fBusca","fSt","fAtr","fPes","fRegra"].forEach(id=>$(id).addEventListener("input",()=>{limite=60;render()}));
 document.querySelectorAll("#vGrupos button").forEach(b=>b.onclick=()=>{grupo=b.dataset.g;limite=60;render()});

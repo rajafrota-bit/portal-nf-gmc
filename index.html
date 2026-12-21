@@ -1373,18 +1373,21 @@ function contar(){
   const vis=visiveis(),meu=E().fiscal&&!E().gestor?vis.filter(n=>n.com==="Fiscal"):vis;   /* Fiscal: o número do menu é a fila do Fiscal */
   $("vnMinhas").textContent=meu.length||"";
   $("nAtrEq").textContent=veEquipe()?(vis.filter(n=>n.atr).length||""):"";
-  renderSubDocs(meu);somar();
+  renderSubDocs(vis,meu);somar();
   return vis;
 }
 /* subtópicos de Minhas notas: um por tipo de documento (NF-e, NFS-e e, se vier, CT-e) */
 const ORDDOC=["NF-e","NFS-e","CT-e"];
-function renderSubDocs(vis){
-  const c={};vis.forEach(n=>c[n.doc]=(c[n.doc]||0)+1);
+/* vis = tudo o que a pessoa vê; meu = a fila dela (para o Fiscal, só as notas com o Fiscal). Os tipos vêm de vis, a contagem de meu. */
+function renderSubDocs(vis,meu){
+  const c={};vis.forEach(n=>c[n.doc]=0);(meu||vis).forEach(n=>c[n.doc]=(c[n.doc]||0)+1);
   const tipos=Object.keys(c).sort((a,b)=>(ORDDOC.indexOf(a)+99)%99-(ORDDOC.indexOf(b)+99)%99||a.localeCompare(b));
   const box=$("subDocs"),mb=document.querySelector('aside [data-vtab="minhas"]');
   box.hidden=mb.hidden||tipos.length<2;
-  box.innerHTML=tipos.map(d=>`<button type="button" data-doc="${esc(d)}"${ativo==="minhas"&&docSel===d?' aria-current="page"':""}>${esc(d)} <span class="count">${c[d]}</span></button>`).join("");
-  box.querySelectorAll("[data-doc]").forEach(b=>b.onclick=()=>{docSel=b.dataset.doc;limite=60;abrir("minhas")});
+  box.innerHTML=tipos.map(d=>`<button type="button" data-doc="${esc(d)}"${ativo==="minhas"&&docSel===d?' aria-current="page"':""}>${esc(d)} <span class="count">${c[d]||""}</span></button>`).join("");
+  box.querySelectorAll("[data-doc]").forEach(b=>b.onclick=()=>{docSel=b.dataset.doc;limite=60;
+    if(E().fiscal&&!E().gestor)$("fPes").value=c[docSel]?"Fiscal":"";   /* Fiscal: a própria fila; se não tem nada deste tipo, o de todos */
+    abrir("minhas")});
 }
 function marcarMenu(){document.querySelectorAll("aside [data-vtab]").forEach(b=>{if(b.dataset.vtab===ativo&&!(ativo==="minhas"&&docSel))b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")})}
 function titulo(t){return {minhas:(E().gestor?"Notas da equipe":veEquipe()?"Minhas notas e da equipe":"Minhas notas")+(docSel?" · "+docSel:""),equipe:"Equipe",manual:"Lançar NF manual",hist:"Alterações",prop:"Como funciona",acessos:"Acessos do validador"}[t]}

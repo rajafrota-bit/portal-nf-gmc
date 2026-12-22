@@ -238,6 +238,18 @@ table.eq.txt .sub{color:var(--mut);font-size:12px}
 .reab{display:grid;grid-template-columns:200px 1fr auto;gap:12px;align-items:end;padding:6px 0}
 .reab label{margin:0 0 4px}.reab .reErro{grid-column:1/-1;color:var(--err);font-weight:600;margin:0}
 @media (max-width:900px){.reab{grid-template-columns:1fr}}
+.gforn{max-width:820px}
+.forn>button.cab{grid-template-columns:44px 1fr 190px 170px 130px}
+.forn .pos{font-weight:700;color:var(--mut);font-variant-numeric:tabular-nums}
+.forn.prior .pos{color:var(--destaque)}
+.nv{font-weight:700;font-size:13px}.nv.OK{color:var(--ok)}.nv.ALERTA{color:var(--destaque)}.nv.ERRO{color:var(--err)}.nv.SEM{color:var(--mut)}
+.marca.neutra{color:var(--mut)}
+.det .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.linha{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:13px}
+.linha li{border-left:2px solid var(--line);padding-left:10px}
+.linha .sub{color:var(--mut);font-size:12px}
+.foErro{color:var(--err);font-weight:600;margin:0}
+@media (max-width:900px){.gforn{display:grid;grid-template-columns:1fr 1fr}.forn>button.cab{grid-template-columns:36px 1fr}.forn>button.cab>:nth-child(n+3){grid-column:2}.forn .val{text-align:left}.det .row2{grid-template-columns:1fr}}
 </style>
 <div id="app" hidden>
   <aside>
@@ -247,10 +259,11 @@ table.eq.txt .sub{color:var(--mut);font-size:12px}
       <div id="g_val" class="gitens" hidden>
         <button type="button" data-vtab="minhas" data-m="minhas">Minhas notas <span class="count" id="vnMinhas" data-soma></span></button>
         <div id="subDocs" class="subdocs"></div>
-        <button type="button" data-vtab="equipe" data-m="equipe">Equipe <span class="count" id="nAtrEq"></span></button>
-        <button type="button" data-vtab="manual" data-m="manual">Lançar NF manual</button>
         <button type="button" data-vtab="enc" data-m="enc">Encerradas</button>
+        <button type="button" data-vtab="manual" data-m="manual">Lançar NF manual</button>
         <button type="button" data-vtab="hist" data-m="hist">Alterações</button>
+        <button type="button" data-vtab="forn" data-m="forn">Fornecedores</button>
+        <button type="button" data-vtab="equipe" data-m="equipe">Equipe <span class="count" id="nAtrEq"></span></button>
         <button type="button" data-vtab="prop" data-m="prop">Como funciona</button>
       </div>
     </div>
@@ -420,6 +433,35 @@ table.eq.txt .sub{color:var(--mut);font-size:12px}
       <div class="card" id="mUltimas" hidden><h2>Notas lançadas à mão (em aberto)</h2><div id="mLista"></div></div>
     </section>
 
+    <section id="vForn" hidden>
+      <p class="hint" style="margin-top:0">Do maior para o menor gasto em 2026. O status vem da <b>nota de compra mais recente</b> e só muda quando chega uma nota nova: ninguém altera à mão.</p>
+      <div class="kpis">
+        <div class="kpi"><span>Fornecedores na lista</span><b id="foQtd">0</b></div>
+        <div class="kpi"><span>Gasto em 2026</span><b id="foGasto">R$ 0</b></div>
+        <div class="kpi"><span>Com problema e sem tratativa</span><b id="foSem">0</b></div>
+        <div class="kpi"><span>Fichas: enviadas / preenchidas</span><b id="foFic">0 / 0</b></div>
+      </div>
+      <div class="filtros">
+        <div class="curto" id="foPesBox"><label for="foPes">Responsável</label><select id="foPes"></select></div>
+        <div><label for="foBusca">Fornecedor</label><input id="foBusca" placeholder="Nome ou CNPJ"></div>
+        <div class="curto"><label for="foFicha">Ficha de cadastro</label><select id="foFicha"><option value="">Todas</option><option value="nao">Não enviada</option><option value="env">Enviada, falta preencher</option><option value="pre">Preenchida</option></select></div>
+        <div class="curto"><label for="foSit">Andamento</label><select id="foSit"><option value="">Todos</option><option>Sem tratativa</option><option>Aguardando nova nota</option><option>Voltou com problema</option><option>Regularizado</option></select></div>
+        <div class="curto"><label for="foCat">Categoria</label><select id="foCat"></select></div>
+        <label class="chk"><input type="checkbox" id="foPrior"> Só os mais importantes</label>
+        <button type="button" class="sec" id="foLimpar" style="align-self:flex-end">Limpar filtros</button>
+        <button type="button" class="sec" id="foExportar" style="align-self:flex-end" title="Baixa os fornecedores da tela, com os filtros aplicados">Exportar relatório (Excel)</button>
+      </div>
+      <div class="seg grupos gforn" role="group" aria-label="Status pela nota mais recente" id="foGrupos">
+        <button type="button" data-g="">Todos <span class="n">0</span></button>
+        <button type="button" data-g="OK">NF OK <span class="n">0</span></button>
+        <button type="button" data-g="ALERTA">Alerta <span class="n">0</span></button>
+        <button type="button" data-g="ERRO">Incorreta <span class="n">0</span></button>
+        <button type="button" data-g="SEM">Sem nota recente <span class="n">0</span></button>
+      </div>
+      <p class="hint" id="foResumo" role="status"></p>
+      <div class="vlista" id="foLista"></div>
+    </section>
+
     <section id="vEnc" hidden>
       <p class="hint" style="margin-top:0">Notas que já saíram da fila: <b>Lançado</b>, <b>Cancelado</b> ou <b>Devolução</b>. O período é o da data em que a nota foi encerrada.</p>
       <div class="kpis">
@@ -471,6 +513,7 @@ table.eq.txt .sub{color:var(--mut);font-size:12px}
         <p><b>Minhas notas</b> traz para o painel a lista de notas de entrada da planilha "Acompanhamento NF Raja". Cada pessoa entra com o próprio usuário e vê <b>só as notas que estão com ela</b>, separadas pelo resultado do validador (OK, Alerta e Erro), das mais atrasadas para as menos.</p>
         <p>A planilha continua sendo a <b>base de dados</b>: o validador importa o lote nela, e o gestor e o Fiscal continuam vendo tudo lá. O painel lê e grava nela, e cada mudança vai para a aba Historico.</p>
         <p>Quando a nota é lançada, cancelada ou devolvida, ela sai da fila e passa para <b>Encerradas</b>. Se foi encerrada por engano, o administrador reabre por lá, com o motivo.</p>
+        <p><b>Fornecedores</b> mostra cada empresa pelo gasto do ano e pela nota de compra mais recente (OK, Alerta ou Incorreta). Lá se marca a ficha de cadastro (enviada, preenchida) e se registram as tratativas. O status do fornecedor só muda quando chega uma nota nova.</p>
         <h2>O caminho de cada nota</h2>
         <table>
           <tr><th>Resultado</th><th>O que o responsável faz</th><th>Pode liberar?</th></tr>
@@ -1345,16 +1388,16 @@ function docsPara(n,comAguarda){
   if(o.length&&comAguarda)o.push("aguarda");
   return o;
 }
-const SEC={minhas:"vMinhas",equipe:"vEquipe",manual:"vManual",enc:"vEnc",hist:"vHist",prop:"vProp",acessos:"vAcessos"};
+const SEC={minhas:"vMinhas",equipe:"vEquipe",forn:"vForn",manual:"vManual",enc:"vEnc",hist:"vHist",prop:"vProp",acessos:"vAcessos"};
 const OFICIAIS=["nova","minhas","pend","conc","just","canc","info","cad","users"];
-const MENUS=[{k:"minhas",g:"val",n:"Minhas notas"},{k:"equipe",g:"val",n:"Equipe"},{k:"manual",g:"val",n:"Lançar NF manual"},{k:"enc",g:"val",n:"Encerradas"},{k:"hist",g:"val",n:"Alterações"},{k:"prop",g:"val",n:"Como funciona"},
+const MENUS=[{k:"minhas",g:"val",n:"Minhas notas"},{k:"enc",g:"val",n:"Encerradas"},{k:"manual",g:"val",n:"Lançar NF manual"},{k:"hist",g:"val",n:"Alterações"},{k:"forn",g:"val",n:"Fornecedores"},{k:"equipe",g:"val",n:"Equipe"},{k:"prop",g:"val",n:"Como funciona"},
   {k:"nova",g:"sol",n:"Nova solicitação"},{k:"msol",g:"sol",n:"Minhas solicitações"},{k:"pend",g:"sol",n:"Pendentes"},{k:"conc",g:"sol",n:"Concluídas"},{k:"just",g:"sol",n:"Justificadas"},{k:"canc",g:"sol",n:"Canceladas"},{k:"info",g:"sol",n:"Informativo"},{k:"cad",g:"sol",n:"Cadastros"},
   {k:"users",g:"adm",n:"Usuários"},{k:"acessos",g:"adm",n:"Acessos do validador"}];
 const GNOME={val:"Validador de NF",sol:"Solicitação de NF de crédito e débito",adm:"Administração"};
-const VALK=new Set(["minhas","equipe","manual","enc","hist","prop"]);
+const VALK=new Set(["minhas","equipe","forn","manual","enc","hist","prop"]);
 const FN={comprador:"Comprador",fiscal:"Fiscal",ti:"TI"};
 
-let V=null,VH=null,VN=null,ACS=null,ST={},ATIVO={},ativo=null,docSel="",grupo="OK",grupoOk=false,abertas=new Set(),limite=60,ordem={k:"prazo",d:-1},ultFiltradas=[],carregando=false,falha="",uAberto=null,versao=0;
+let V=null,VH=null,VN=null,VF=null,ACS=null,ST={},ATIVO={},ativo=null,docSel="",grupo="OK",grupoOk=false,abertas=new Set(),limite=60,ordem={k:"prazo",d:-1},ultFiltradas=[],carregando=false,falha="",uAberto=null,versao=0;
 const E=()=>V?V.eu:{gestor:!!(me&&(me.admin||me.funcao==="ti")),fiscal:!!(me&&me.funcao==="fiscal"),acompanha:[],menus:{},pessoa:""};
 const veEquipe=()=>E().gestor||E().fiscal||E().acompanha.length>0;
 /* Fiscal consulta as notas dos outros (pendências de cada um), mas só altera as que estão com o Fiscal */
@@ -1434,7 +1477,7 @@ function renderSubDocs(vis,meu){
     abrir("minhas")});
 }
 function marcarMenu(){document.querySelectorAll("aside [data-vtab]").forEach(b=>{if(b.dataset.vtab===ativo&&!(ativo==="minhas"&&docSel))b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")})}
-function titulo(t){return {minhas:(E().gestor?"Notas da equipe":veEquipe()?"Minhas notas e da equipe":"Minhas notas")+(docSel?" · "+docSel:""),equipe:"Equipe",manual:"Lançar NF manual",enc:"Notas encerradas",hist:"Alterações",prop:"Como funciona",acessos:"Acessos do validador"}[t]}
+function titulo(t){return {minhas:(E().gestor?"Notas da equipe":veEquipe()?"Minhas notas e da equipe":"Minhas notas")+(docSel?" · "+docSel:""),equipe:"Equipe",forn:"Fornecedores",manual:"Lançar NF manual",enc:"Notas encerradas",hist:"Alterações",prop:"Como funciona",acessos:"Acessos do validador"}[t]}
 function abrir(t){
   if(!me)return;
   ativo=t;
@@ -1462,7 +1505,7 @@ document.querySelectorAll("aside [data-vtab]").forEach(b=>b.onclick=()=>{if(b.da
 /* ---------- dados ---------- */
 async function carregar(){
   if(!me||carregando)return;
-  carregando=true;falha="";VH=null;VN=null;const v=++versao;
+  carregando=true;falha="";VH=null;VN=null;VF=null;const v=++versao;
   if(ativo)render();
   try{
     const r=await api("valDados",{},true);
@@ -1495,7 +1538,7 @@ function trocar(k,r){
   if(i>=0){if(r.ve)V.notas[i]=r.nota;else V.notas.splice(i,1)}
   else if(r.ve)V.notas.push(r.nota);
   if(!r.ve)abertas.delete(k);
-  VH=null;VN=null;
+  VH=null;VN=null;VF=null;
 }
 
 function render(){
@@ -1509,6 +1552,7 @@ function render(){
   if(ativo==="equipe")renderEquipe(vis);
   if(ativo==="hist")renderHist();
   if(ativo==="enc")renderEnc();
+  if(ativo==="forn")renderForn();
   if(ativo==="manual")prepManual();
   if(ativo==="acessos")renderAcessos();
 }
@@ -1720,10 +1764,10 @@ function csv(cab,lin){
   return "\ufeff"+[cab].concat(lin).map(r=>r.map(cel).join(";")).join("\r\n");
 }
 const numCsv=v=>String(Math.round(v*100)/100).replace(".",",");
-function baixar(prefixo,texto,qtd){
+function baixar(prefixo,texto,qtd,oque="notas"){
   const nome=`${prefixo}_${sem(me.nome).replace(/[^a-z0-9]+/g,"_")}_${agoraISO().slice(0,10)}.csv`;
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([texto],{type:"text/csv;charset=utf-8"}));a.download=nome;document.body.appendChild(a);a.click();
-  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);aviso(`Relatório com ${qtd} notas baixado (${nome}).`);
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);aviso(`Relatório com ${qtd} ${oque} baixado (${nome}).`);
 }
 function csvNotas(l){
   return csv(["Grupo","Regras","Fornecedor","CNPJ","Documento","Número","Emissão","Valor (R$)","Filial","Setor","Responsável","Com quem","Status","Dias úteis no status","Prazo (dias)","Atrasada","O que está errado","Ação sugerida","Pedido","Observação","Lançada à mão","Chave"],
@@ -1795,10 +1839,101 @@ $("fMan").addEventListener("submit",async e=>{e.preventDefault();if(!V)return;co
   $("mErro").hidden=true;
   let r;try{r=await api("valManual",{doc:tipo,chave:k,num,em,val,forn,cnpj,cid:$("mCid").value.trim(),fil,cat:$("mCat").value,setor,ped:$("mPed").value.trim(),motivo:mot,obs:$("mObs").value.trim()})}
   catch(x){return ruim(x.message)}
-  if(r.ve)V.notas.push(r.nota);VH=null;
+  if(r.ve)V.notas.push(r.nota);VH=null;VF=null;
   $("mLimpar").click();
   aviso(`${tipo} ${num} lançada. Ficou com ${r.nota.resp}, em Minhas notas → Sem validação.`);
   render()});
+
+/* ---------- Fornecedores: gasto do ano, status da nota mais recente, ficha de cadastro e tratativas ---------- */
+const FNIVEL={OK:"NF OK",ALERTA:"NF com alerta",ERRO:"NF incorreta",SEM:"Sem nota recente"};
+let foSeq=0,foErro="",foBusca=false,foLim=50,foGrupo="",foAberto="",foFilt=[],foTipos=[],foReg=[],foBase=true;
+function limparForn(){["foPes","foBusca","foFicha","foSit","foCat"].forEach(id=>$(id).value="");$("foPrior").checked=false;foGrupo="";foAberto="";foLim=50;foSeq++;foBusca=false;foErro="";VF=null}
+async function carregarForn(){
+  const v=++foSeq;foBusca=true;foErro="";
+  let l=[],e1="";
+  try{const r=await api("valForn",{},true);l=r.forn||[];foTipos=r.tipos||[];foReg=r.regimes||[];foBase=r.temBase!==false}catch(e){e1=e.message}
+  if(v!==foSeq||!me)return;
+  VF=l.sort((a,b)=>(a.pos||1e9)-(b.pos||1e9)||a.nome.localeCompare(b.nome,"pt-BR"));foErro=e1;foBusca=false;
+  if(ativo==="forn")render();
+}
+function renderForn(){
+  $("foPesBox").hidden=!veEquipe();
+  if(!VF){$("foResumo").textContent="Carregando…";$("foLista").innerHTML="";if(!foBusca)carregarForn();return}
+  opcoes("foPes","Todos",unicos(VF.flatMap(f=>f.pes)));opcoes("foCat","Todas",unicos(VF.map(f=>f.cat)));
+  const pe=$("foPes").value,b=sem($("foBusca").value),bd=digs($("foBusca").value),fi=$("foFicha").value,si=$("foSit").value,ca=$("foCat").value,pr=$("foPrior").checked;
+  const base=VF.filter(f=>(!pe||f.pes.includes(pe))&&(!b||sem(f.nome).includes(b)||(bd.length>3&&digs(f.cnpj).includes(bd)))&&(!fi||(fi==="nao"?!f.ficha.env:fi==="env"?f.ficha.env&&!f.ficha.pre:!!f.ficha.pre))&&(!si||f.sit===si)&&(!ca||f.cat===ca)&&(!pr||f.prior));
+  document.querySelectorAll("#foGrupos button").forEach(x=>{const g=x.dataset.g;x.setAttribute("aria-pressed",g===foGrupo);x.querySelector(".n").textContent=g?base.filter(f=>f.nivel===g).length:base.length});
+  const l=foFilt=foGrupo?base.filter(f=>f.nivel===foGrupo):base;
+  $("foQtd").textContent=l.length;$("foGasto").textContent=brl(l.reduce((s,f)=>s+f.gasto,0));$("foSem").textContent=l.filter(f=>f.sit==="Sem tratativa").length;
+  $("foFic").textContent=`${l.filter(f=>f.ficha.env).length} / ${l.filter(f=>f.ficha.pre).length}`;
+  $("foResumo").textContent=foErro?foErro+" Clique em Atualizar para tentar de novo.":!foBase?"A aba Fornecedores_2026 ainda não está na planilha: a lista está sem o gasto do ano.":!l.length?"Nenhum fornecedor com estes filtros.":"";
+  $("foLista").innerHTML=l.slice(0,foLim).map(cartaoForn).join("")+(l.length>foLim?`<button type="button" class="sec mais" id="foMais">Mostrar mais ${Math.min(50,l.length-foLim)} (faltam ${l.length-foLim})</button>`:"");
+  if(l.length>foLim)$("foMais").onclick=()=>{foLim+=50;render()};
+  $("foLista").querySelectorAll(".cab").forEach(c=>c.onclick=()=>{foAberto=foAberto===c.dataset.f?"":c.dataset.f;render()});
+  if(l.slice(0,foLim).some(f=>f.raiz===foAberto))ligarForn(VF.find(f=>f.raiz===foAberto));
+}
+const textoFicha=f=>f.ficha.pre?`<span class="nv OK">Ficha preenchida</span><div class="sub">${dataBR(f.ficha.pre)}</div>`:f.ficha.env?`<span class="nv ALERTA">Ficha enviada</span><div class="sub">${dataBR(f.ficha.env)}, falta preencher</div>`:`<span class="nv SEM">Ficha não enviada</span>`;
+function cartaoForn(f){
+  const ab=foAberto===f.raiz,u=f.ult;
+  return `<div class="nota forn${f.prior?" prior":""}">
+  <button type="button" class="cab" aria-expanded="${ab}" data-f="${esc(f.raiz)}">
+    <div class="pos">${f.pos?f.pos+"º":"–"}</div>
+    <div><div class="nforn">${esc(f.nome)}</div><div class="sub">${esc(f.cnpj)}${f.nc>1?` e mais ${f.nc-1} CNPJ${f.nc>2?"s":""}`:""}${f.pes.length?" · "+esc(f.pes.slice(0,3).join(", "))+(f.pes.length>3?` e mais ${f.pes.length-3}`:""):" · sem responsável"}</div>${f.prior?'<span class="marca esp">Mais importante</span>':""}<span class="marca neutra">${esc(f.ficha.regime||f.regime||"Regime não consultado")}</span></div>
+    <div><span class="nv ${f.nivel}">${FNIVEL[f.nivel]}</span>${u?`<div class="sub">${esc(u.doc)} ${esc(u.num)} de ${dataBR(u.em)}</div>`:""}${f.sit?`<div class="sub"><b>${esc(f.sit)}</b></div>`:""}</div>
+    <div>${textoFicha(f)}</div>
+    <div class="val">${f.gasto?brl(f.gasto):"–"}<div class="sub">${f.qtd?f.qtd+" nota"+(f.qtd>1?"s":"")+" em 2026":""}</div></div>
+  </button>${ab?detForn(f):""}</div>`;
+}
+function detForn(f){
+  const u=f.ult,op=(l,v)=>l.map(x=>`<option${x===v?" selected":""}>${esc(x)}</option>`).join("");
+  const dica={"Sem tratativa":"Fale com o fornecedor e registre abaixo.","Aguardando nova nota":"Já foi tratado. O status muda quando chegar uma nota emitida depois do contato.","Voltou com problema":"Depois do último contato chegou outra nota com problema. Cobre de novo.","Regularizado":"Depois do contato, a nota mais recente veio certa."}[f.sit]||"";
+  return `<div class="det">
+    ${u?`<div class="prob ${u.nivel==="OK"?"pok":u.nivel}"><b>Nota mais recente: ${esc(u.doc)} ${esc(u.num)}, ${dataBR(u.em)}, ${brl(u.val)}, ${esc(u.fil)} (com ${esc(u.resp||"ninguém")})</b>${u.nivel==="OK"?"O validador não encontrou problema.":esc(u.erro)}${u.nivel!=="OK"&&u.acao?`<b style="margin-top:6px">O que pedir ao fornecedor</b>${esc(u.acao)}`:""}${dica?`<b style="margin-top:6px">${esc(f.sit)}</b>${dica}`:""}</div>`:`<div class="prob pok"><b>Sem nota recente</b>Nenhuma nota de compra validada deste fornecedor na planilha.${f.regra?" O responsável veio da regra do fornecedor.":""}</div>`}
+    <div class="facts"><div><span>Notas validadas na planilha</span>${f.OK} OK · ${f.ALERTA} com alerta · ${f.ERRO} incorretas</div><div><span>Categoria principal</span>${esc(f.cat||"–")}</div><div><span>Regime na nossa base</span>${esc(f.regime||"não consultado")}</div><div><span>Detalhe</span>${esc(f.regDet||"–")}</div></div>
+    <div class="row2">
+      <div class="bloco"><h4>Ficha de cadastro</h4>
+        <label class="op"><input type="checkbox" id="foEnv"${f.ficha.env?" checked":""}> <span>Ficha enviada${f.ficha.env?` <small class="sub">em ${dataBR(f.ficha.env)} por ${esc(f.ficha.envPor)}</small>`:""}</span></label>
+        <label class="op"><input type="checkbox" id="foPre"${f.ficha.pre?" checked":""}> <span>Ficha preenchida${f.ficha.pre?` <small class="sub">em ${dataBR(f.ficha.pre)}, marcada por ${esc(f.ficha.prePor)}</small>`:""}</span></label>
+        <div><label for="foRegime">Regime que ele informou na ficha</label><select id="foRegime"><option value="">Ainda não informado</option>${op(foReg,f.ficha.regime)}</select></div>
+        <div class="actions" style="margin:0"><button type="button" id="foSalvaF">Salvar ficha</button></div><p class="foErro" id="foErroF" role="alert" hidden></p>
+      </div>
+      <div class="bloco"><h4>Registrar tratativa</h4>
+        <div><label for="foTipo">Como foi o contato</label><select id="foTipo"><option value="">Escolha…</option>${op(foTipos,"")}</select></div>
+        <div><label for="foTxt">O que foi tratado</label><textarea id="foTxt" maxlength="500" placeholder="Ex.: falei com o faturamento; a próxima nota já sai com IBS/CBS"></textarea></div>
+        <div class="actions" style="margin:0"><button type="button" id="foSalvaT">Registrar tratativa</button></div><p class="foErro" id="foErroT" role="alert" hidden></p>
+      </div>
+    </div>
+    <div><b style="font-size:13px">Histórico com o fornecedor</b>${f.trat.length?`<ul class="linha" style="margin-top:8px">${f.trat.map(t=>`<li>${esc(t.txt)}<div class="sub">${dataBR(t.quando)} ${esc(hora(t.quando))} · ${esc(t.tipo)} · ${esc(t.quem)}${t.nota?` · na hora: ${esc(FNIVEL[t.nivel]||"")} (${esc(t.nota)})`:""}</div></li>`).join("")}</ul>`:'<p class="hint" style="margin:4px 0 0">Nada registrado ainda.</p>'}</div>
+    <div class="actions" style="margin:0"><button type="button" class="sec" id="foVerNotas">Ver notas em aberto</button><button type="button" class="sec" id="foFechar">Fechar</button></div>
+  </div>`;
+}
+function ligarForn(f){
+  const env=$("foEnv"),pre=$("foPre"),reg=$("foRegime");
+  const trava=()=>{pre.disabled=!env.checked;if(!env.checked)pre.checked=false;reg.disabled=!pre.checked;if(!pre.checked)reg.value=""};
+  env.onchange=pre.onchange=trava;trava();
+  const gravar=async(bt,er,dados,ok)=>{
+    $(bt).disabled=true;$(er).hidden=true;
+    let r;try{r=await api("valFornSalvar",Object.assign({raiz:f.raiz},dados))}
+    catch(e){const b=document.getElementById(bt),p=document.getElementById(er);if(b)b.disabled=false;if(p){p.textContent=e.message;p.hidden=false}return}
+    const i=VF?VF.findIndex(x=>x.raiz===f.raiz):-1;if(i>=0)VF[i]=r.forn;
+    /* o que estava preenchido no outro quadro, ainda sem salvar, continua lá */
+    const g=dados.ficha?{foTipo:$("foTipo").value,foTxt:$("foTxt").value}:null,c=dados.trat?[env.checked,pre.checked,reg.value]:null;
+    aviso(r.nada?"Nada mudou.":ok);render();
+    if(!document.getElementById("foEnv"))return;
+    if(g)Object.keys(g).forEach(k=>$(k).value=g[k]);
+    if(c){$("foEnv").checked=c[0];$("foPre").checked=c[1];$("foEnv").onchange();$("foRegime").value=c[2]}
+  };
+  $("foSalvaF").onclick=()=>gravar("foSalvaF","foErroF",{ficha:{env:env.checked,pre:pre.checked,regime:reg.value}},`Ficha de ${f.nome} atualizada.`);
+  $("foSalvaT").onclick=()=>gravar("foSalvaT","foErroT",{trat:{tipo:$("foTipo").value,txt:$("foTxt").value.trim()}},"Tratativa registrada.");
+  $("foFechar").onclick=()=>{foAberto="";render()};
+  $("foVerNotas").onclick=()=>{limparFiltros();$("fDe").value="";$("fForn").value=f.nome;docSel="";const v=visiveis().filter(n=>digs(n.cnpj).slice(0,8)===f.raiz);if(v.length&&!v.some(n=>n.nivel===grupo))grupo=v[0].nivel;abrir("minhas")};
+}
+[["foBusca","input"],["foPes","change"],["foFicha","change"],["foSit","change"],["foCat","change"],["foPrior","change"]].forEach(([id,ev])=>$(id).addEventListener(ev,()=>{foLim=50;foAberto="";render()}));
+document.querySelectorAll("#foGrupos button").forEach(b=>b.onclick=()=>{foGrupo=b.dataset.g;foLim=50;foAberto="";render()});
+$("foLimpar").onclick=()=>{const l=VF;limparForn();VF=l;render()};
+$("foExportar").onclick=()=>{if(!VF||!foFilt.length)return aviso("Não há fornecedores na tela para exportar.",true);
+  baixar("Relatorio_fornecedores",csv(["Posição no gasto","Mais importante","Fornecedor","CNPJ","Gasto 2026 (R$)","Notas em 2026","Responsáveis","Categoria","Regime na base","Regime na ficha","Status da nota mais recente","Nota mais recente","Emissão","O que está errado","O que pedir","Andamento","Ficha enviada em","Ficha preenchida em","Último registro"],
+    foFilt.map(f=>[f.pos||"",f.prior?"Sim":"",f.nome,f.cnpj,numCsv(f.gasto),f.qtd||"",f.pes.join(", "),f.cat,f.regime,f.ficha.regime,FNIVEL[f.nivel],f.ult?f.ult.doc+" "+f.ult.num:"",f.ult?dataBR(f.ult.em):"",f.ult?f.ult.erro:"",f.ult?f.ult.acao:"",f.sit,dataBR(f.ficha.env),dataBR(f.ficha.pre),f.trat[0]?`${dataBR(f.trat[0].quando)} ${f.trat[0].quem}: ${f.trat[0].txt}`:""])),foFilt.length,"fornecedores")};
 
 /* ---------- Encerradas e Alterações: listas buscadas no servidor por período; os outros filtros são na hora ---------- */
 const DIAS_ENC=30,DIAS_HIST=7;
@@ -1942,11 +2077,11 @@ function aviso(t,ruim){document.querySelectorAll(".toast").forEach(x=>x.remove()
 
 /* ---------- ligações com o resto do painel ---------- */
 function iniciar(){
-  versao++;carregando=false;V=null;VH=null;VN=null;ACS=null;falha="";docSel="";grupoOk=false;abertas.clear();uAberto=null;limparFiltros();limparEnc();limparHist();
+  versao++;carregando=false;V=null;VH=null;VN=null;ACS=null;falha="";docSel="";grupoOk=false;abertas.clear();uAberto=null;limparFiltros();limparEnc();limparHist();limparForn();
   menu();
   return carregar().then(()=>{if(!ativo){const cur=document.querySelector("aside [data-tab][aria-current=page]");if(cur&&cur.hidden)irPrimeiro()}});
 }
-function sair(){versao++;carregando=false;fiscalIni=false;V=null;VH=null;VN=null;ACS=null;esconder();$("enLista").innerHTML="";$("vLista").innerHTML="";$("tEq").innerHTML="";$("lHist").innerHTML="";$("vlAcessos").innerHTML="";abertas.clear()}
+function sair(){versao++;carregando=false;fiscalIni=false;V=null;VH=null;VN=null;VF=null;ACS=null;esconder();$("enLista").innerHTML="";$("foLista").innerHTML="";$("vLista").innerHTML="";$("tEq").innerHTML="";$("lHist").innerHTML="";$("vlAcessos").innerHTML="";abertas.clear()}
 return {iniciar,sair,carregar,menu,somar,esconder,ativo:()=>!!ativo};
 })();
 

@@ -229,6 +229,15 @@ td.atr{color:var(--err);font-weight:700}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ok);color:#0b1f10;font-weight:700;padding:9px 16px;border-radius:8px;z-index:9;max-width:90vw}
 .toast.erro{background:var(--err);color:#fff}
 @media (max-width:900px){.grade,.nota>button.cab{grid-template-columns:1fr auto}.grade>:nth-child(2){display:none}.thead{display:none}.det .row3,.sub2{grid-template-columns:1fr}.ucard>button{grid-template-columns:1fr auto}}
+.rolar{overflow-x:auto}
+.marca.mexc{color:var(--err)}
+table.eq.txt td.dir,table.eq.txt th.dir{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.eq.txt td.qd{white-space:nowrap;font-variant-numeric:tabular-nums}
+table.eq.txt .sub{color:var(--mut);font-size:12px}
+.mud{margin:0;padding:0;list-style:none;display:grid;gap:3px}
+.reab{display:grid;grid-template-columns:200px 1fr auto;gap:12px;align-items:end;padding:6px 0}
+.reab label{margin:0 0 4px}.reab .reErro{grid-column:1/-1;color:var(--err);font-weight:600;margin:0}
+@media (max-width:900px){.reab{grid-template-columns:1fr}}
 </style>
 <div id="app" hidden>
   <aside>
@@ -240,6 +249,7 @@ td.atr{color:var(--err);font-weight:700}
         <div id="subDocs" class="subdocs"></div>
         <button type="button" data-vtab="equipe" data-m="equipe">Equipe <span class="count" id="nAtrEq"></span></button>
         <button type="button" data-vtab="manual" data-m="manual">Lançar NF manual</button>
+        <button type="button" data-vtab="enc" data-m="enc">Encerradas</button>
         <button type="button" data-vtab="hist" data-m="hist">Alterações</button>
         <button type="button" data-vtab="prop" data-m="prop">Como funciona</button>
       </div>
@@ -410,8 +420,40 @@ td.atr{color:var(--err);font-weight:700}
       <div class="card" id="mUltimas" hidden><h2>Notas lançadas à mão (em aberto)</h2><div id="mLista"></div></div>
     </section>
 
+    <section id="vEnc" hidden>
+      <p class="hint" style="margin-top:0">Notas que já saíram da fila: <b>Lançado</b>, <b>Cancelado</b> ou <b>Devolução</b>. O período é o da data em que a nota foi encerrada.</p>
+      <div class="kpis">
+        <div class="kpi"><span>Notas encerradas</span><b id="enQtd">0</b></div>
+        <div class="kpi"><span>Valor</span><b id="enVal">R$ 0</b></div>
+        <div class="kpi"><span>Por exceção (com erro ou alerta)</span><b id="enExcN">0</b></div>
+      </div>
+      <div class="filtros">
+        <div class="curto"><label for="enDe">Encerrada de</label><input id="enDe" type="date"></div>
+        <div class="curto"><label for="enAte">até</label><input id="enAte" type="date"></div>
+        <div class="curto"><label for="enSt">Status</label><select id="enSt"></select></div>
+        <div><label for="enForn">Fornecedor</label><input id="enForn" placeholder="Nome ou CNPJ"></div>
+        <div class="curto"><label for="enNum">Número / pedido</label><input id="enNum" placeholder="Nº da NF ou pedido"></div>
+        <div class="curto"><label for="enPes">Responsável</label><select id="enPes"></select></div>
+        <div class="curto"><label for="enDoc">Documento</label><select id="enDoc"></select></div>
+        <label class="chk"><input type="checkbox" id="enExc"> Só exceções</label>
+        <button type="button" class="sec" id="enLimpar" style="align-self:flex-end">Limpar filtros</button>
+        <button type="button" class="sec" id="enExportar" style="align-self:flex-end" title="Baixa as notas da tela, com os filtros aplicados">Exportar relatório (Excel)</button>
+      </div>
+      <div class="card rolar"><p class="hint" id="enResumo" role="status"></p><div id="enLista"></div></div>
+    </section>
+
     <section id="vHist" hidden>
-      <div class="card"><h2>Últimas alterações</h2><p class="hint">As mudanças feitas pelo painel e na planilha, das mais novas para as mais antigas (aba Historico da planilha "Acompanhamento NF Raja").</p><div id="lHist"></div></div>
+      <p class="hint" style="margin-top:0">Tudo o que foi mudado no painel e na planilha, do mais novo para o mais antigo. O que a pessoa mudou de uma vez na mesma nota aparece junto. Para achar uma nota já lançada, use <b>Encerradas</b>.</p>
+      <div class="filtros">
+        <div class="curto"><label for="hiDe">De</label><input id="hiDe" type="date"></div>
+        <div class="curto"><label for="hiAte">até</label><input id="hiAte" type="date"></div>
+        <div class="curto"><label for="hiQuem">Quem mudou</label><select id="hiQuem"></select></div>
+        <div><label for="hiNota">Nota / fornecedor</label><input id="hiNota" placeholder="Nº da NF ou nome"></div>
+        <div class="curto"><label for="hiSt">Status</label><select id="hiSt"></select></div>
+        <div class="curto"><label for="hiTipo">Tipo de mudança</label><select id="hiTipo"></select></div>
+        <button type="button" class="sec" id="hiLimpar" style="align-self:flex-end">Limpar filtros</button>
+      </div>
+      <div class="card rolar"><p class="hint" id="hiResumo" role="status"></p><div id="lHist"></div></div>
     </section>
 
     <section id="vAcessos" hidden>
@@ -428,6 +470,7 @@ td.atr{color:var(--err);font-weight:700}
         <h2>O que é</h2>
         <p><b>Minhas notas</b> traz para o painel a lista de notas de entrada da planilha "Acompanhamento NF Raja". Cada pessoa entra com o próprio usuário e vê <b>só as notas que estão com ela</b>, separadas pelo resultado do validador (OK, Alerta e Erro), das mais atrasadas para as menos.</p>
         <p>A planilha continua sendo a <b>base de dados</b>: o validador importa o lote nela, e o gestor e o Fiscal continuam vendo tudo lá. O painel lê e grava nela, e cada mudança vai para a aba Historico.</p>
+        <p>Quando a nota é lançada, cancelada ou devolvida, ela sai da fila e passa para <b>Encerradas</b>. Se foi encerrada por engano, o administrador reabre por lá, com o motivo.</p>
         <h2>O caminho de cada nota</h2>
         <table>
           <tr><th>Resultado</th><th>O que o responsável faz</th><th>Pode liberar?</th></tr>
@@ -1302,16 +1345,16 @@ function docsPara(n,comAguarda){
   if(o.length&&comAguarda)o.push("aguarda");
   return o;
 }
-const SEC={minhas:"vMinhas",equipe:"vEquipe",manual:"vManual",hist:"vHist",prop:"vProp",acessos:"vAcessos"};
+const SEC={minhas:"vMinhas",equipe:"vEquipe",manual:"vManual",enc:"vEnc",hist:"vHist",prop:"vProp",acessos:"vAcessos"};
 const OFICIAIS=["nova","minhas","pend","conc","just","canc","info","cad","users"];
-const MENUS=[{k:"minhas",g:"val",n:"Minhas notas"},{k:"equipe",g:"val",n:"Equipe"},{k:"manual",g:"val",n:"Lançar NF manual"},{k:"hist",g:"val",n:"Alterações"},{k:"prop",g:"val",n:"Como funciona"},
+const MENUS=[{k:"minhas",g:"val",n:"Minhas notas"},{k:"equipe",g:"val",n:"Equipe"},{k:"manual",g:"val",n:"Lançar NF manual"},{k:"enc",g:"val",n:"Encerradas"},{k:"hist",g:"val",n:"Alterações"},{k:"prop",g:"val",n:"Como funciona"},
   {k:"nova",g:"sol",n:"Nova solicitação"},{k:"msol",g:"sol",n:"Minhas solicitações"},{k:"pend",g:"sol",n:"Pendentes"},{k:"conc",g:"sol",n:"Concluídas"},{k:"just",g:"sol",n:"Justificadas"},{k:"canc",g:"sol",n:"Canceladas"},{k:"info",g:"sol",n:"Informativo"},{k:"cad",g:"sol",n:"Cadastros"},
   {k:"users",g:"adm",n:"Usuários"},{k:"acessos",g:"adm",n:"Acessos do validador"}];
 const GNOME={val:"Validador de NF",sol:"Solicitação de NF de crédito e débito",adm:"Administração"};
-const VALK=new Set(["minhas","equipe","manual","hist","prop"]);
+const VALK=new Set(["minhas","equipe","manual","enc","hist","prop"]);
 const FN={comprador:"Comprador",fiscal:"Fiscal",ti:"TI"};
 
-let V=null,VH=null,ACS=null,ST={},ATIVO={},ativo=null,docSel="",grupo="OK",grupoOk=false,abertas=new Set(),limite=60,ordem={k:"prazo",d:-1},ultFiltradas=[],carregando=false,falha="",uAberto=null,versao=0;
+let V=null,VH=null,VN=null,ACS=null,ST={},ATIVO={},ativo=null,docSel="",grupo="OK",grupoOk=false,abertas=new Set(),limite=60,ordem={k:"prazo",d:-1},ultFiltradas=[],carregando=false,falha="",uAberto=null,versao=0;
 const E=()=>V?V.eu:{gestor:!!(me&&(me.admin||me.funcao==="ti")),fiscal:!!(me&&me.funcao==="fiscal"),acompanha:[],menus:{},pessoa:""};
 const veEquipe=()=>E().gestor||E().fiscal||E().acompanha.length>0;
 /* Fiscal consulta as notas dos outros (pendências de cada um), mas só altera as que estão com o Fiscal */
@@ -1391,7 +1434,7 @@ function renderSubDocs(vis,meu){
     abrir("minhas")});
 }
 function marcarMenu(){document.querySelectorAll("aside [data-vtab]").forEach(b=>{if(b.dataset.vtab===ativo&&!(ativo==="minhas"&&docSel))b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")})}
-function titulo(t){return {minhas:(E().gestor?"Notas da equipe":veEquipe()?"Minhas notas e da equipe":"Minhas notas")+(docSel?" · "+docSel:""),equipe:"Equipe",manual:"Lançar NF manual",hist:"Alterações",prop:"Como funciona",acessos:"Acessos do validador"}[t]}
+function titulo(t){return {minhas:(E().gestor?"Notas da equipe":veEquipe()?"Minhas notas e da equipe":"Minhas notas")+(docSel?" · "+docSel:""),equipe:"Equipe",manual:"Lançar NF manual",enc:"Notas encerradas",hist:"Alterações",prop:"Como funciona",acessos:"Acessos do validador"}[t]}
 function abrir(t){
   if(!me)return;
   ativo=t;
@@ -1402,7 +1445,6 @@ function abrir(t){
   $("titulo").textContent=titulo(t);
   flash();
   render();
-  if(t==="hist")carregarHist();
   if(t==="acessos")carregarAcessos();
 }
 function irPrimeiro(){
@@ -1420,7 +1462,7 @@ document.querySelectorAll("aside [data-vtab]").forEach(b=>b.onclick=()=>{if(b.da
 /* ---------- dados ---------- */
 async function carregar(){
   if(!me||carregando)return;
-  carregando=true;falha="";const v=++versao;
+  carregando=true;falha="";VH=null;VN=null;const v=++versao;
   if(ativo)render();
   try{
     const r=await api("valDados",{},true);
@@ -1453,7 +1495,7 @@ function trocar(k,r){
   if(i>=0){if(r.ve)V.notas[i]=r.nota;else V.notas.splice(i,1)}
   else if(r.ve)V.notas.push(r.nota);
   if(!r.ve)abertas.delete(k);
-  VH=null;
+  VH=null;VN=null;
 }
 
 function render(){
@@ -1466,6 +1508,7 @@ function render(){
   if(ativo==="minhas")renderLista(vis);
   if(ativo==="equipe")renderEquipe(vis);
   if(ativo==="hist")renderHist();
+  if(ativo==="enc")renderEnc();
   if(ativo==="manual")prepManual();
   if(ativo==="acessos")renderAcessos();
 }
@@ -1580,6 +1623,7 @@ function detalhe(n){
     ${prob}
     <div class="facts"><div><span>Status</span>${esc(n.st)}: ${esc((ST[n.st]||{}).sig)}</div><div><span>Status desde</span>${dataBR(n.desde)} ${esc(hora(n.desde))}</div><div><span>Setor · responsável</span>${esc(n.setor)} · ${esc(n.resp)}</div><div><span>Fornecedor</span>${esc(n.cnpj)} · ${esc(n.cid)}</div><div><span>Categoria · operação</span>${esc(n.cat)} · ${esc(n.op)}</div><div><span>SEFAZ</span>${esc(n.sefaz)}</div></div>
     <div class="vchave">Chave: ${k}</div>
+    ${n.reab?`<div class="prob ALERTA"><b>Nota reaberta por ${esc(n.reab.quem)} em ${dataBR(n.reab.quando)} ${esc(hora(n.reab.quando))} (estava como ${esc(n.reab.de)})</b>${esc(n.reab.motivo)}</div>`:""}
     ${soConsulta(n)?`<div class="actions"><button type="button" class="sec" id="c${k}">Fechar</button><span class="hint">Só consulta: esta nota está com <b>${esc(n.com)}</b>. Quem altera é o responsável.</span></div>`:`
     ${n.nivel==="ALERTA"?blocoAlerta(n,k):n.nivel==="ERRO"?blocoErro(n,k):""}
     <div class="row3">
@@ -1671,17 +1715,21 @@ function renderEquipe(vis){
 
 /* ---------- relatório: baixa as notas da tela (filtros aplicados, todos os grupos) em CSV que abre no Excel ---------- */
 const NGRUPO={OK:"OK",ALERTA:"Alerta",ERRO:"Erro",SEM:"Sem validação"};
-function csvNotas(l){
+function csv(cab,lin){
   const cel=v=>{v=v==null?"":String(v);if(/^[=+\-@]/.test(v))v="'"+v;return /[;"\n\r]/.test(v)?`"${v.replace(/"/g,'""')}"`:v};
-  const num=v=>String(Math.round(v*100)/100).replace(".",",");
-  const cab=["Grupo","Regras","Fornecedor","CNPJ","Documento","Número","Emissão","Valor (R$)","Filial","Setor","Responsável","Com quem","Status","Dias úteis no status","Prazo (dias)","Atrasada","O que está errado","Ação sugerida","Pedido","Observação","Lançada à mão","Chave"];
-  const lin=l.map(n=>[NGRUPO[n.nivel],n.regras.join(" "),n.forn,n.cnpj,n.doc,n.num,dataBR(n.em),num(n.val),n.fil,n.setor,n.resp,n.com,n.st,n.dias,n.prazo||"",n.atr?"Sim":"Não",n.erro,n.acao,n.ped,n.obs,n.manual?"Sim":"",n.ch]);
   return "\ufeff"+[cab].concat(lin).map(r=>r.map(cel).join(";")).join("\r\n");
 }
-$("vExportar").onclick=()=>{const l=ordenar(ultFiltradas.slice());if(!l.length)return aviso("Não há notas na tela para exportar.",true);
-  const nome=`Relatorio_notas_${sem(me.nome).replace(/[^a-z0-9]+/g,"_")}_${agoraISO().slice(0,10)}.csv`;
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csvNotas(l)],{type:"text/csv;charset=utf-8"}));a.download=nome;document.body.appendChild(a);a.click();
-  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);aviso(`Relatório com ${l.length} notas baixado (${nome}).`)};
+const numCsv=v=>String(Math.round(v*100)/100).replace(".",",");
+function baixar(prefixo,texto,qtd){
+  const nome=`${prefixo}_${sem(me.nome).replace(/[^a-z0-9]+/g,"_")}_${agoraISO().slice(0,10)}.csv`;
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([texto],{type:"text/csv;charset=utf-8"}));a.download=nome;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);aviso(`Relatório com ${qtd} notas baixado (${nome}).`);
+}
+function csvNotas(l){
+  return csv(["Grupo","Regras","Fornecedor","CNPJ","Documento","Número","Emissão","Valor (R$)","Filial","Setor","Responsável","Com quem","Status","Dias úteis no status","Prazo (dias)","Atrasada","O que está errado","Ação sugerida","Pedido","Observação","Lançada à mão","Chave"],
+    l.map(n=>[NGRUPO[n.nivel],n.regras.join(" "),n.forn,n.cnpj,n.doc,n.num,dataBR(n.em),numCsv(n.val),n.fil,n.setor,n.resp,n.com,n.st,n.dias,n.prazo||"",n.atr?"Sim":"Não",n.erro,n.acao,n.ped,n.obs,n.manual?"Sim":"",n.ch]));
+}
+$("vExportar").onclick=()=>{const l=ordenar(ultFiltradas.slice());if(!l.length)return aviso("Não há notas na tela para exportar.",true);baixar("Relatorio_notas",csvNotas(l),l.length)};
 
 /* ---------- lançar NF manual (quando o Qive não traz) ---------- */
 const soAN=s=>String(s||"").toUpperCase().replace(/[^0-9A-Z]/g,"");
@@ -1752,15 +1800,91 @@ $("fMan").addEventListener("submit",async e=>{e.preventDefault();if(!V)return;co
   aviso(`${tipo} ${num} lançada. Ficou com ${r.nota.resp}, em Minhas notas → Sem validação.`);
   render()});
 
-/* ---------- Alterações (aba Historico da planilha) ---------- */
+/* ---------- Encerradas e Alterações: listas buscadas no servidor por período; os outros filtros são na hora ---------- */
+const DIAS_ENC=30,DIAS_HIST=7;
+function haDias(n){const d=new Date();d.setDate(d.getDate()-n);const p=x=>String(x).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`}
+const semPainel=q=>String(q||"").replace(/ \(painel\)$/,"");
+const digs=s=>String(s||"").replace(/\D/g,"");
+const opcoes=(id,todos,l)=>{const v=$(id).value;$(id).innerHTML=`<option value="">${todos}</option>`+l.map(x=>`<option>${esc(x)}</option>`).join("");if(l.includes(v))$(id).value=v};
+const unicos=l=>[...new Set(l.filter(Boolean))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
+/* data sendo digitada (ano 0002, 0020…) ainda não vale */
+const dataOk=v=>!v||v>="2000-01-01";
+let espera=null;
+function periodo(de,ate,zerar){[de,ate].forEach(id=>$(id).addEventListener("change",()=>{clearTimeout(espera);if(!dataOk($(de).value)||!dataOk($(ate).value))return;espera=setTimeout(()=>{zerar();render()},400)}))}
+
+let enSeq=0,enErro="",enCortou=false,enBusca=false,enLim=100,enReab="",enFilt=[];
+function limparEnc(){["enAte","enSt","enForn","enNum","enPes","enDoc"].forEach(id=>$(id).value="");$("enDe").value=haDias(DIAS_ENC);$("enExc").checked=false;enLim=100;enReab="";enSeq++;enBusca=false;enErro="";VN=null}
+async function carregarEnc(){
+  const v=++enSeq;enBusca=true;enErro="";
+  let l=[],c=false,e1="";
+  try{const r=await api("valEncerradas",{de:$("enDe").value,ate:$("enAte").value},true);l=r.encerradas||[];c=!!r.cortou}catch(e){e1=e.message}
+  if(v!==enSeq||!me)return;
+  VN=l;enCortou=c;enErro=e1;enBusca=false;
+  if(ativo==="enc")render();
+}
+function renderEnc(){
+  opcoes("enSt","Todos",V.status.filter(s=>s.fim).map(s=>s.n));
+  if(!VN){$("enResumo").textContent="Carregando…";$("enLista").innerHTML="";["enQtd","enVal","enExcN"].forEach(i=>$(i).textContent="…");if(!enBusca)carregarEnc();return}
+  opcoes("enPes","Todos",unicos(VN.map(n=>n.resp)));opcoes("enDoc","Todos",unicos(VN.map(n=>n.doc)));
+  const f=sem($("enForn").value),fd=digs($("enForn").value),nu=sem($("enNum").value),st=$("enSt").value,pe=$("enPes").value,dc=$("enDoc").value,ex=$("enExc").checked;
+  const l=enFilt=VN.filter(n=>(!st||n.st===st)&&(!pe||n.resp===pe)&&(!dc||n.doc===dc)&&(!ex||n.exc)&&(!f||sem(n.forn).includes(f)||(fd.length>3&&digs(n.cnpj).includes(fd)))&&(!nu||sem(n.num).includes(nu)||sem(n.ped).includes(nu)));
+  $("enQtd").textContent=l.length;$("enVal").textContent=brl(l.reduce((s,n)=>s+n.val,0));$("enExcN").textContent=l.filter(n=>n.exc).length;
+  $("enResumo").textContent=enErro?enErro+" Clique em Atualizar para tentar de novo.":!l.length?"Nenhuma nota encerrada com estes filtros. Confira o período.":enCortou?`O período tem notas demais: aqui estão as ${VN.length} mais recentes. Diminua o período para ver o resto.`:"";
+  const adm=E().admin;
+  $("enLista").innerHTML=l.length?`<table class="eq txt"><thead><tr><th>Encerrada em</th><th>Fornecedor / NF</th><th>Filial</th><th>Responsável</th><th>Status</th><th class="dir">Valor</th>${adm?"<th></th>":""}</tr></thead><tbody>${l.slice(0,enLim).map(n=>`<tr><td class="qd">${dataBR(n.fim)} ${esc(hora(n.fim))}<div class="sub">${n.quem?"por "+esc(semPainel(n.quem)):"sem registro de quem"}</div></td><td><b>${esc(n.forn)}</b><div class="sub">${esc(n.doc)} ${esc(n.num)} · emitida em ${dataBR(n.em)}${n.ped?" · pedido "+esc(n.ped):""}</div></td><td>${esc(n.fil)}</td><td>${esc(n.resp)}<div class="sub">${esc(n.setor)}</div></td><td>${esc(n.st)}${n.exc?`<div><span class="marca mexc" title="${esc(n.exc)}">Exceção</span></div>`:""}</td><td class="dir">${brl(n.val)}</td>${adm?`<td><button type="button" class="sec" data-re="${esc(n.ch)}" aria-expanded="${enReab===n.ch}">Reabrir</button></td>`:""}</tr>${adm&&enReab===n.ch?`<tr><td colspan="7"><div class="reab"><div><label for="reSt">Volta para o status</label><select id="reSt">${V.status.filter(s=>!s.fim).map(s=>`<option>${esc(s.n)}</option>`).join("")}</select></div><div><label for="reMot">Motivo da reabertura</label><input id="reMot" maxlength="200" placeholder="Ex.: lançada por engano"></div><div class="actions" style="margin:0"><button type="button" id="reOk">Confirmar</button><button type="button" class="sec" id="reNao">Cancelar</button></div><p class="reErro" id="reErro" role="alert" hidden></p></div></td></tr>`:""}`).join("")}</tbody></table>${l.length>enLim?`<div style="text-align:center"><button type="button" class="sec mais" id="enMais">Mostrar mais ${Math.min(100,l.length-enLim)} (faltam ${l.length-enLim})</button></div>`:""}`:"";
+  if(l.length>enLim)$("enMais").onclick=()=>{enLim+=100;render()};
+  $("enLista").querySelectorAll("[data-re]").forEach(b=>b.onclick=()=>{enReab=enReab===b.dataset.re?"":b.dataset.re;render();if(enReab)$("reMot").focus()});
+  if(document.getElementById("reOk")){$("reNao").onclick=()=>{enReab="";render()};$("reOk").onclick=reabrir}
+}
+async function reabrir(){
+  const k=enReab,n=VN.find(x=>x.ch===k),st=$("reSt").value,motivo=$("reMot").value.trim(),ruim=m=>{const p=document.getElementById("reErro");if(p){p.textContent=m;p.hidden=false}};
+  if(!motivo){ruim("Escreva o motivo da reabertura.");$("reMot").focus();return}
+  $("reOk").disabled=true;
+  let r;try{r=await api("valReabrir",{ch:k,st,motivo})}catch(e){const b=document.getElementById("reOk");if(b)b.disabled=false;return ruim(e.message)}
+  const resto=VN?VN.filter(x=>x.ch!==k):null;
+  trocar(k,r);VN=resto;enReab="";aviso(`Nota ${n.num} reaberta como ${st}. Está com ${r.nota.com}.`);render();
+}
+[["enForn","input"],["enNum","input"],["enSt","change"],["enPes","change"],["enDoc","change"],["enExc","change"]].forEach(([id,ev])=>$(id).addEventListener(ev,()=>{enLim=100;enReab="";render()}));
+periodo("enDe","enAte",()=>{VN=null;enSeq++;enBusca=false;enLim=100;enReab=""});
+$("enLimpar").onclick=()=>{limparEnc();render()};
+$("enExportar").onclick=()=>{if(!VN||!enFilt.length)return aviso("Não há notas na tela para exportar.",true);
+  baixar("Relatorio_encerradas",csv(["Encerrada em","Encerrada por","Status","Exceção","Fornecedor","CNPJ","Documento","Número","Emissão","Valor (R$)","Filial","Setor","Responsável","Pedido","IBS/CBS","O que está errado","Chave"],
+    enFilt.map(n=>[`${dataBR(n.fim)} ${hora(n.fim)}`,semPainel(n.quem),n.st,n.exc,n.forn,n.cnpj,n.doc,n.num,dataBR(n.em),numCsv(n.val),n.fil,n.setor,n.resp,n.ped,n.ibs,n.erro,n.ch])),enFilt.length)};
+
+/* Alterações (aba Historico da planilha) */
+const TIPOS=[["Status",c=>c==="Status"],["Exceção",c=>c==="Exceção"],["Reabertura",c=>c==="Reabertura"],["Responsável / setor",c=>/^(Responsável|Setor)/.test(c)],["Retorno / tratativa",c=>c==="Retorno do fornecedor"||c==="Tratativa"],["Nota lançada à mão",c=>c==="Nota lançada à mão"],["Pedido / observação",c=>/^(Pedido|Observação)/.test(c)]];
+let hiSeq=0,hiErro="",hiCortou=false,hiBusca=false,hiLim=100;
+function limparHist(){["hiAte","hiQuem","hiNota","hiSt","hiTipo"].forEach(id=>$(id).value="");$("hiDe").value=haDias(DIAS_HIST);hiLim=100;hiSeq++;hiBusca=false;hiErro="";VH=null}
 async function carregarHist(){
-  try{const r=await api("valHist",{},true);VH=r.hist||[];if(ativo==="hist")render()}
-  catch(e){if(ativo==="hist")$("lHist").innerHTML=`<p class="hint">${esc(e.message)}</p>`}
+  const v=++hiSeq;hiBusca=true;hiErro="";
+  let l=[],c=false,e1="";
+  try{const r=await api("valHist",{de:$("hiDe").value,ate:$("hiAte").value},true);l=r.hist||[];c=!!r.cortou}catch(e){e1=e.message}
+  if(v!==hiSeq||!me)return;
+  VH=l;hiCortou=c;hiErro=e1;hiBusca=false;
+  if(ativo==="hist")render();
+}
+/* mesma pessoa, mesma nota, mesmo minuto = uma linha só (vêm seguidas na aba Historico) */
+function agrupar(l){const g=[];l.forEach(x=>{const u=g[g.length-1];if(u&&u.ch===x.ch&&u.quem===x.quem&&u.quando===x.quando)u.itens.unshift(x);else g.push({ch:x.ch,quem:x.quem,quando:x.quando,num:x.num,forn:x.forn,itens:[x]})});return g}
+function mudanca(x){
+  if(x.campo==="Exceção")return "";
+  if(x.campo==="Status")return `<b>${esc(x.de||"(vazio)")} → ${esc(x.para)}</b>`;
+  if(x.campo==="Reabertura")return `<b>Reaberta: ${esc(x.de)} → ${esc(x.para)}</b>`;
+  return `<span class="sub">${esc(x.campo)}:</span> ${x.de?esc(x.de)+" → ":""}${esc(x.para||"(vazio)")}`;
 }
 function renderHist(){
-  if(!VH){$("lHist").innerHTML='<p class="hint">Carregando…</p>';return}
-  $("lHist").innerHTML=VH.length?`<table class="eq txt"><thead><tr><th>Quando</th><th>Quem</th><th>Nota</th><th>Campo</th><th>De</th><th>Para</th></tr></thead><tbody>${VH.map(x=>`<tr><td>${dataBR(x.quando)} ${hora(x.quando)}</td><td>${esc(x.quem)}</td><td>${esc(x.num)} · ${esc(x.forn)}</td><td>${esc(x.campo)}</td><td>${esc(x.de)}</td><td>${esc(x.para)}</td></tr>`).join("")}</tbody></table>`:'<p class="hint">Nenhuma alteração ainda.</p>';
+  opcoes("hiSt","Todos",V.status.map(s=>s.n));opcoes("hiTipo","Todos",TIPOS.map(t=>t[0]));
+  if(!VH){$("hiResumo").textContent="Carregando…";$("lHist").innerHTML="";if(!hiBusca)carregarHist();return}
+  opcoes("hiQuem","Todos",unicos(VH.map(x=>semPainel(x.quem))));
+  const q=$("hiQuem").value,no=sem($("hiNota").value),st=$("hiSt").value,tp=(TIPOS.find(t=>t[0]===$("hiTipo").value)||[])[1];
+  const l=agrupar(VH).filter(g=>(!q||semPainel(g.quem)===q)&&(!no||sem(g.num+" "+g.forn).includes(no))&&(!st||g.itens.some(x=>(x.campo==="Status"&&x.para===st)||(x.campo==="Reabertura"&&x.para.split(" · ")[0]===st)))&&(!tp||g.itens.some(x=>tp(x.campo))));
+  $("hiResumo").textContent=hiErro?hiErro+" Clique em Atualizar para tentar de novo.":!l.length?"Nenhuma alteração com estes filtros. Confira o período.":(hiCortou?`O período tem mudanças demais: aqui estão as ${VH.length} mais recentes. Diminua o período para ver o resto. `:"")+`${l.length} ${l.length===1?"alteração":"alterações"}`;
+  $("lHist").innerHTML=l.length?`<table class="eq txt"><thead><tr><th>Quando</th><th>Quem</th><th>Nota</th><th>O que mudou</th></tr></thead><tbody>${l.slice(0,hiLim).map(g=>{const e=g.itens.find(x=>x.campo==="Exceção"),m=g.itens.map(mudanca).filter(Boolean);
+    return `<tr><td class="qd">${dataBR(g.quando)} ${esc(hora(g.quando))}</td><td>${esc(semPainel(g.quem))}</td><td><b>${esc(g.num)}</b> · ${esc(g.forn)}</td><td><ul class="mud">${m.map((x,i)=>`<li>${x}${e&&!i?` <span class="marca mexc" style="margin:0 0 0 6px" title="${esc(e.para)}">Exceção</span>`:""}</li>`).join("")||`<li>${esc(e?e.para:"")}</li>`}</ul></td></tr>`}).join("")}</tbody></table>${l.length>hiLim?`<div style="text-align:center"><button type="button" class="sec mais" id="hiMais">Mostrar mais ${Math.min(100,l.length-hiLim)} (faltam ${l.length-hiLim})</button></div>`:""}`:"";
+  if(l.length>hiLim)$("hiMais").onclick=()=>{hiLim+=100;render()};
 }
+[["hiNota","input"],["hiQuem","change"],["hiSt","change"],["hiTipo","change"]].forEach(([id,ev])=>$(id).addEventListener(ev,()=>{hiLim=100;render()}));
+periodo("hiDe","hiAte",()=>{VH=null;hiSeq++;hiBusca=false;hiLim=100});
+$("hiLimpar").onclick=()=>{limparHist();render()};
 
 /* ---------- Acessos do validador (só administrador) ---------- */
 async function carregarAcessos(){
@@ -1818,11 +1942,11 @@ function aviso(t,ruim){document.querySelectorAll(".toast").forEach(x=>x.remove()
 
 /* ---------- ligações com o resto do painel ---------- */
 function iniciar(){
-  versao++;carregando=false;V=null;VH=null;ACS=null;falha="";docSel="";grupoOk=false;abertas.clear();uAberto=null;limparFiltros();
+  versao++;carregando=false;V=null;VH=null;VN=null;ACS=null;falha="";docSel="";grupoOk=false;abertas.clear();uAberto=null;limparFiltros();limparEnc();limparHist();
   menu();
   return carregar().then(()=>{if(!ativo){const cur=document.querySelector("aside [data-tab][aria-current=page]");if(cur&&cur.hidden)irPrimeiro()}});
 }
-function sair(){versao++;carregando=false;fiscalIni=false;V=null;VH=null;ACS=null;esconder();$("vLista").innerHTML="";$("tEq").innerHTML="";$("lHist").innerHTML="";$("vlAcessos").innerHTML="";abertas.clear()}
+function sair(){versao++;carregando=false;fiscalIni=false;V=null;VH=null;VN=null;ACS=null;esconder();$("enLista").innerHTML="";$("vLista").innerHTML="";$("tEq").innerHTML="";$("lHist").innerHTML="";$("vlAcessos").innerHTML="";abertas.clear()}
 return {iniciar,sair,carregar,menu,somar,esconder,ativo:()=>!!ativo};
 })();
 

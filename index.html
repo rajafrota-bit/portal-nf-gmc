@@ -513,7 +513,7 @@ table.eq.txt .sub{color:var(--mut);font-size:12px}
         <p><b>Minhas notas</b> traz para o painel a lista de notas de entrada da planilha "Acompanhamento NF Raja". Cada pessoa entra com o próprio usuário e vê <b>só as notas que estão com ela</b>, separadas pelo resultado do validador (OK, Alerta e Erro), das mais atrasadas para as menos.</p>
         <p>A planilha continua sendo a <b>base de dados</b>: o validador importa o lote nela, e o gestor e o Fiscal continuam vendo tudo lá. O painel lê e grava nela, e cada mudança vai para a aba Historico.</p>
         <p>Quando a nota é lançada, cancelada ou devolvida, ela sai da fila e passa para <b>Encerradas</b>. Se foi encerrada por engano, o administrador reabre por lá, com o motivo.</p>
-        <p><b>Fornecedores</b> mostra cada empresa pelo gasto do ano e pela nota de compra mais recente (OK, Alerta ou Incorreta). Lá se marca a ficha de cadastro (enviada, preenchida) e se registram as tratativas. O status do fornecedor só muda quando chega uma nota nova.</p>
+        <p><b>Fornecedores</b> mostra cada empresa pelo gasto do ano e pela nota de compra mais recente (OK, Alerta ou Incorreta). Lá se marca a ficha de cadastro (enviada, preenchida) e se registram as tratativas. O status do fornecedor só muda quando chega uma nota nova. Em <b>Formulário online</b>, copie a mensagem com o link do fornecedor: quando ele responde, a ficha fica preenchida sozinha.</p>
         <h2>O caminho de cada nota</h2>
         <table>
           <tr><th>Resultado</th><th>O que o responsável faz</th><th>Pode liberar?</th></tr>
@@ -1872,13 +1872,31 @@ function renderForn(){
   $("foLista").querySelectorAll(".cab").forEach(c=>c.onclick=()=>{foAberto=foAberto===c.dataset.f?"":c.dataset.f;render()});
   if(l.slice(0,foLim).some(f=>f.raiz===foAberto))ligarForn(VF.find(f=>f.raiz===foAberto));
 }
+const FICHA_URL="https://rajafrota-bit.github.io/solicitacoes-nf/ficha.html#";
+const regCurto=r=>/não híbrido/.test(r)?"Simples, não híbrido":/^Simples.*híbrido/.test(r)?"Simples híbrido":r.replace(/ \(.*/,"");
+/* postos, distribuidoras e cartões de abastecimento têm orientação própria (comunicado de dez/2026) */
+const foCombust=f=>f.cat==="Combustível"||/TRUCKPAG|TICKET|COMBUST|PETROLEO|POSTO\b/i.test(sem(f.nome));
+let foPrazo="";try{foPrazo=localStorage.getItem("nf.ficha.prazo")||""}catch(e){}
+function msgFicha(f,tipo){
+  const link=FICHA_URL+f.link,prazo=dataBR(foPrazo);
+  if(tipo==="zap")return `Olá! Aqui é ${me.nome}, da RajaLog.\n\nA partir de *1º de março de 2027*, as notas emitidas para a RajaLog devem seguir as novas regras de *IBS e CBS* da Reforma Tributária.\n\nPara atualizar seu cadastro, precisamos que sua empresa informe o *regime tributário de 2027* neste formulário (se for do Simples Nacional, também se é *híbrido*):\n👉 ${link}\n\n*Prazo:* ${prazo}\n\nO comunicado anexo traz as orientações para a emissão das notas. Se puder, encaminhe ao seu fiscal ou contador.\n\nDúvidas, é só responder por aqui${me.email?` ou escrever para ${me.email}`:""}. Obrigado!`;
+  return `Assunto: RajaLog | Reforma Tributária: preencha o formulário até ${prazo}\n\nPrezados,\n\nA partir de 1º de março de 2027, as notas fiscais emitidas para a RajaLog devem seguir as novas regras de IBS e CBS da Reforma Tributária.\n\nPara atualizar seu cadastro, pedimos que preencham o formulário abaixo até ${prazo}, informando o regime tributário da empresa em 2027. Quem é do Simples Nacional deve informar também se é ou não “Simples híbrido”:\n\n${link}\n\nO comunicado anexo traz as orientações para a emissão das notas. Pedimos que o encaminhem ao setor fiscal ou à contabilidade.\n\nAs informações corretas evitam devolução de notas e atraso no pagamento.\n\nEm caso de dúvida, ${me.email?`escrevam para ${me.email}`:"respondam a este e-mail"}.\n\nAtenciosamente,\n${me.nome}\nRajaLog | Logística e Distribuição${me.email?`\n${me.email}`:""}`;
+}
+function respFicha(f){
+  const r=f.form;if(!r)return "";
+  const s=x=>/^(simples|mei)/i.test(x),dif=f.regime&&r.regime&&!/^Outro/.test(r.regime)&&s(f.regime)!==s(r.regime),li=(n,v)=>v?`<div><span>${n}</span>${esc(v)}</div>`:"";
+  return `<div class="bloco"><h4>Resposta do fornecedor <small class="sub">em ${dataBR(r.em)} ${esc(hora(r.em))}</small></h4>
+    ${dif?`<div class="prob ALERTA"><b>Regime diferente da nossa base</b>Na base está "${esc(f.regime)}". Confira com o Fiscal.</div>`:""}
+    <div class="facts">${li("Regime em 2027",r.regime+(r.regDet?": "+r.regDet:""))}${li("Pretende virar híbrido no 2º semestre",r.vira)}${li("Sistema emissor",r.sistema+(r.prev?", previsão "+dataBR(r.prev):""))}${li("Documentos",r.docs)}${li("Razão social",r.razao)}${li("CNPJ",r.cnpj)}${li("Quem preencheu",r.resp)}${li("E-mail",r.email)}${li("Telefone",r.tel)}${li("Contato fiscal / emissor",r.contato)}${li("Observações",r.obs)}</div>
+    ${r.cnd.length?`<div class="actions" style="margin:0">${r.cnd.map(c=>`<button type="button" class="sec" data-cnd="${c.i}">Baixar certidão ${esc(c.n.toLowerCase())} (validade ${dataBR(c.val)})</button>`).join("")}</div>`:""}</div>`;
+}
 const textoFicha=f=>f.ficha.pre?`<span class="nv OK">Ficha preenchida</span><div class="sub">${dataBR(f.ficha.pre)}</div>`:f.ficha.env?`<span class="nv ALERTA">Ficha enviada</span><div class="sub">${dataBR(f.ficha.env)}, falta preencher</div>`:`<span class="nv SEM">Ficha não enviada</span>`;
 function cartaoForn(f){
   const ab=foAberto===f.raiz,u=f.ult;
   return `<div class="nota forn${f.prior?" prior":""}">
   <button type="button" class="cab" aria-expanded="${ab}" data-f="${esc(f.raiz)}">
     <div class="pos">${f.pos?f.pos+"º":"–"}</div>
-    <div><div class="nforn">${esc(f.nome)}</div><div class="sub">${esc(f.cnpj)}${f.nc>1?` e mais ${f.nc-1} CNPJ${f.nc>2?"s":""}`:""}${f.pes.length?" · "+esc(f.pes.slice(0,3).join(", "))+(f.pes.length>3?` e mais ${f.pes.length-3}`:""):" · sem responsável"}</div>${f.prior?'<span class="marca esp">Mais importante</span>':""}<span class="marca neutra">${esc(f.ficha.regime||f.regime||"Regime não consultado")}</span></div>
+    <div><div class="nforn">${esc(f.nome)}</div><div class="sub">${esc(f.cnpj)}${f.nc>1?` e mais ${f.nc-1} CNPJ${f.nc>2?"s":""}`:""}${f.pes.length?" · "+esc(f.pes.slice(0,3).join(", "))+(f.pes.length>3?` e mais ${f.pes.length-3}`:""):" · sem responsável"}</div>${f.prior?'<span class="marca esp">Mais importante</span>':""}<span class="marca neutra">${esc(regCurto(f.ficha.regime||f.regime||"Regime não consultado"))}</span></div>
     <div><span class="nv ${f.nivel}">${FNIVEL[f.nivel]}</span>${u?`<div class="sub">${esc(u.doc)} ${esc(u.num)} de ${dataBR(u.em)}</div>`:""}${f.sit?`<div class="sub"><b>${esc(f.sit)}</b></div>`:""}</div>
     <div>${textoFicha(f)}</div>
     <div class="val">${f.gasto?brl(f.gasto):"–"}<div class="sub">${f.qtd?f.qtd+" nota"+(f.qtd>1?"s":"")+" em 2026":""}</div></div>
@@ -1894,8 +1912,15 @@ function detForn(f){
       <div class="bloco"><h4>Ficha de cadastro</h4>
         <label class="op"><input type="checkbox" id="foEnv"${f.ficha.env?" checked":""}> <span>Ficha enviada${f.ficha.env?` <small class="sub">em ${dataBR(f.ficha.env)} por ${esc(f.ficha.envPor)}</small>`:""}</span></label>
         <label class="op"><input type="checkbox" id="foPre"${f.ficha.pre?" checked":""}> <span>Ficha preenchida${f.ficha.pre?` <small class="sub">em ${dataBR(f.ficha.pre)}, marcada por ${esc(f.ficha.prePor)}</small>`:""}</span></label>
-        <div><label for="foRegime">Regime que ele informou na ficha</label><select id="foRegime"><option value="">Ainda não informado</option>${op(foReg,f.ficha.regime)}</select></div>
+        <div><label for="foRegime">Regime que ele informou na ficha</label><select id="foRegime"><option value="">Ainda não informado</option>${op(f.ficha.regime&&!foReg.includes(f.ficha.regime)?[f.ficha.regime,...foReg]:foReg,f.ficha.regime)}</select></div>
         <div class="actions" style="margin:0"><button type="button" id="foSalvaF">Salvar ficha</button></div><p class="foErro" id="foErroF" role="alert" hidden></p>
+        <h4>Formulário online</h4>
+        ${foCombust(f)?'<div class="prob ALERTA"><b>Não use esta mensagem aqui</b>Postos, distribuidoras e cartões de abastecimento recebem orientação específica, segundo o comunicado.</div>':""}
+        <div><label for="foPrazo">Prazo para o fornecedor responder</label><input type="date" id="foPrazo" value="${esc(foPrazo)}"></div>
+        <div class="actions" style="margin:0"><button type="button" class="sec" data-msg="zap">Copiar para WhatsApp</button><button type="button" class="sec" data-msg="mail">Copiar para e-mail</button><button type="button" class="sec" data-msg="link">Copiar só o link</button></div>
+        ${f.link?`<div class="sub"><a href="${esc(FICHA_URL+f.link)}" target="_blank" rel="noopener" id="foLink">Abrir o formulário deste fornecedor</a></div>`:""}
+        ${me.email?`<p class="hint" style="margin:0">E-mail para dúvidas na mensagem: <b>${esc(me.email)}</b> (o do seu login).</p>`:`<div class="prob ALERTA"><b>Seu login está sem e-mail</b>A mensagem sai sem e-mail para dúvidas. Peça ao administrador para cadastrar em Usuários.</div>`}
+        <p class="hint" style="margin:0">O link é só deste fornecedor. Depois de mandar, marque "Ficha enviada". Quando ele responder, a ficha fica preenchida sozinha.</p><p class="foErro" id="foErroL" role="alert" hidden></p>
       </div>
       <div class="bloco"><h4>Registrar tratativa</h4>
         <div><label for="foTipo">Como foi o contato</label><select id="foTipo"><option value="">Escolha…</option>${op(foTipos,"")}</select></div>
@@ -1903,6 +1928,7 @@ function detForn(f){
         <div class="actions" style="margin:0"><button type="button" id="foSalvaT">Registrar tratativa</button></div><p class="foErro" id="foErroT" role="alert" hidden></p>
       </div>
     </div>
+    ${respFicha(f)}
     <div><b style="font-size:13px">Histórico com o fornecedor</b>${f.trat.length?`<ul class="linha" style="margin-top:8px">${f.trat.map(t=>`<li>${esc(t.txt)}<div class="sub">${dataBR(t.quando)} ${esc(hora(t.quando))} · ${esc(t.tipo)} · ${esc(t.quem)}${t.nota?` · na hora: ${esc(FNIVEL[t.nivel]||"")} (${esc(t.nota)})`:""}</div></li>`).join("")}</ul>`:'<p class="hint" style="margin:4px 0 0">Nada registrado ainda.</p>'}</div>
     <div class="actions" style="margin:0"><button type="button" class="sec" id="foVerNotas">Ver notas em aberto</button><button type="button" class="sec" id="foFechar">Fechar</button></div>
   </div>`;
@@ -1925,6 +1951,24 @@ function ligarForn(f){
   };
   $("foSalvaF").onclick=()=>gravar("foSalvaF","foErroF",{ficha:{env:env.checked,pre:pre.checked,regime:reg.value}},`Ficha de ${f.nome} atualizada.`);
   $("foSalvaT").onclick=()=>gravar("foSalvaT","foErroT",{trat:{tipo:$("foTipo").value,txt:$("foTxt").value.trim()}},"Tratativa registrada.");
+  $("foPrazo").onchange=e=>{foPrazo=e.target.value;try{localStorage.setItem("nf.ficha.prazo",foPrazo)}catch(x){}};
+  $("foLista").querySelectorAll("[data-msg]").forEach(b=>b.onclick=async()=>{
+    const er=m=>{const p=document.getElementById("foErroL");if(p){p.textContent=m;p.hidden=!m}},k=b.dataset.msg;er("");
+    if(k!=="link"&&!foPrazo){er("Escolha primeiro o prazo para o fornecedor responder.");$("foPrazo").focus();return}
+    if(!f.link){
+      b.disabled=true;
+      try{const r=await api("valFichaLinks");(VF||[]).forEach(x=>{if(r.links[x.raiz])x.link=r.links[x.raiz]})}catch(e){b.disabled=false;return er(e.message)}
+      /* mostra o link sem perder o que estava sendo digitado */
+      const ids=["foTipo","foTxt"],g=document.getElementById("foEnv")?[ids.map(i=>$(i).value),env.checked,pre.checked,reg.value]:null;render();
+      if(!g||!document.getElementById("foEnv"))return;
+      ids.forEach((i,n)=>$(i).value=g[0][n]);$("foEnv").checked=g[1];$("foPre").checked=g[2];$("foEnv").onchange();$("foRegime").value=g[3];
+      const y=VF.find(x=>x.raiz===f.raiz);if(!y||!y.link)return er("Este fornecedor saiu da sua lista. Clique em Atualizar.");f=y;
+    }
+    const txt=k==="link"?FICHA_URL+f.link:msgFicha(f,k);
+    try{await navigator.clipboard.writeText(txt);aviso(k==="link"?"Link copiado.":"Mensagem copiada. Agora é só colar.")}
+    catch(e){const p=document.getElementById("foErroL");p.textContent="O navegador não deixou copiar. Selecione o texto abaixo:";p.hidden=false;let a=document.getElementById("foCopia");if(!a){a=document.createElement("textarea");a.id="foCopia";a.readOnly=true;a.setAttribute("aria-label","Texto para copiar");p.after(a)}a.value=txt;a.focus();a.select()}
+  });
+  $("foLista").querySelectorAll("[data-cnd]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{const r=await api("valFichaCnd",{raiz:f.raiz,i:+b.dataset.cnd});await entregar(r.nome,new Blob([Uint8Array.from(atob(r.b64),c=>c.charCodeAt(0))],{type:r.mime}))}catch(e){aviso(e.message,true)}b.disabled=false});
   $("foFechar").onclick=()=>{foAberto="";render()};
   $("foVerNotas").onclick=()=>{limparFiltros();$("fDe").value="";$("fForn").value=f.nome;docSel="";const v=visiveis().filter(n=>digs(n.cnpj).slice(0,8)===f.raiz);if(v.length&&!v.some(n=>n.nivel===grupo))grupo=v[0].nivel;abrir("minhas")};
 }
@@ -1932,8 +1976,8 @@ function ligarForn(f){
 document.querySelectorAll("#foGrupos button").forEach(b=>b.onclick=()=>{foGrupo=b.dataset.g;foLim=50;foAberto="";render()});
 $("foLimpar").onclick=()=>{const l=VF;limparForn();VF=l;render()};
 $("foExportar").onclick=()=>{if(!VF||!foFilt.length)return aviso("Não há fornecedores na tela para exportar.",true);
-  baixar("Relatorio_fornecedores",csv(["Posição no gasto","Mais importante","Fornecedor","CNPJ","Gasto 2026 (R$)","Notas em 2026","Responsáveis","Categoria","Regime na base","Regime na ficha","Status da nota mais recente","Nota mais recente","Emissão","O que está errado","O que pedir","Andamento","Ficha enviada em","Ficha preenchida em","Último registro"],
-    foFilt.map(f=>[f.pos||"",f.prior?"Sim":"",f.nome,f.cnpj,numCsv(f.gasto),f.qtd||"",f.pes.join(", "),f.cat,f.regime,f.ficha.regime,FNIVEL[f.nivel],f.ult?f.ult.doc+" "+f.ult.num:"",f.ult?dataBR(f.ult.em):"",f.ult?f.ult.erro:"",f.ult?f.ult.acao:"",f.sit,dataBR(f.ficha.env),dataBR(f.ficha.pre),f.trat[0]?`${dataBR(f.trat[0].quando)} ${f.trat[0].quem}: ${f.trat[0].txt}`:""])),foFilt.length,"fornecedores")};
+  baixar("Relatorio_fornecedores",csv(["Posição no gasto","Mais importante","Fornecedor","CNPJ","Gasto 2026 (R$)","Notas em 2026","Responsáveis","Categoria","Regime na base","Regime na ficha","Status da nota mais recente","Nota mais recente","Emissão","O que está errado","O que pedir","Andamento","Pretende virar híbrido no 2º semestre","Sistema emissor","Previsão de adequação","Contato na ficha","E-mail na ficha","Telefone na ficha","Ficha enviada em","Ficha preenchida em","Último registro"],
+    foFilt.map(f=>[f.pos||"",f.prior?"Sim":"",f.nome,f.cnpj,numCsv(f.gasto),f.qtd||"",f.pes.join(", "),f.cat,f.regime,f.ficha.regime,FNIVEL[f.nivel],f.ult?f.ult.doc+" "+f.ult.num:"",f.ult?dataBR(f.ult.em):"",f.ult?f.ult.erro:"",f.ult?f.ult.acao:"",f.sit,...(f.form?[f.form.vira,f.form.sistema,dataBR(f.form.prev),f.form.resp,f.form.email,f.form.tel]:["","","","","",""]),dataBR(f.ficha.env),dataBR(f.ficha.pre),f.trat[0]?`${dataBR(f.trat[0].quando)} ${f.trat[0].quem}: ${f.trat[0].txt}`:""])),foFilt.length,"fornecedores")};
 
 /* ---------- Encerradas e Alterações: listas buscadas no servidor por período; os outros filtros são na hora ---------- */
 const DIAS_ENC=30,DIAS_HIST=7;

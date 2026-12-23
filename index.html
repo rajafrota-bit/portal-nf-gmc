@@ -1875,7 +1875,14 @@ function renderForn(){
 const FICHA_URL="https://rajafrota-bit.github.io/portal-nf-gmc/ficha.html#";
 const regCurto=r=>/não híbrido/.test(r)?"Simples, não híbrido":/^Simples.*híbrido/.test(r)?"Simples híbrido":r.replace(/ \(.*/,"");
 /* postos, distribuidoras e cartões de abastecimento têm orientação própria (comunicado de dez/2026) */
-const foCombust=f=>f.cat==="Combustível"||/TRUCKPAG|TICKET|COMBUST|PETROLEO|POSTO\b/i.test(sem(f.nome));
+const foCartao=f=>/TRUCKPAG|TICKET/i.test(sem(f.nome));
+const foCombust=f=>!foCartao(f)&&(f.cat==="Combustível"||(/COMBUST|PETROLEO|POSTOS?\b|\bTRR\b|\bPETRO\b|PETROBAHIA|VIBRA ENERGIA/i.test(sem(f.nome))&&!/TACOGRAFO|ENSAIO|LAVAGEM/i.test(sem(f.nome))));
+/* modelo da mensagem e do formulário: o painel sugere e quem envia pode trocar. No link, "-c" abre o formulário de postos */
+const foModelo={},foEhPosto=f=>f.raiz in foModelo?foModelo[f.raiz]:foCombust(f);
+const foUrl=f=>FICHA_URL+f.link+(foEhPosto(f)?"-c":"");
+/* contato dos postos, para qualquer pessoa que envie */
+const MAIL_POSTO="combustiveis@grupomirandacoelho.com.br ou joao.oliveira@grupomirandacoelho.com.br";
+const prazoDe=f=>foPrazo||(foEhPosto(f)?"2027-01-29":"");
 let foPrazo="";try{foPrazo=localStorage.getItem("nf.ficha.prazo")||""}catch(e){}
 /* observação da mensagem: traduz os achados da nota mais recente para o fornecedor. "a" = ajustar, "c" = conferir.
    Ficam de fora os que não são do fornecedor: cancelada (A), uso pessoal (F1) e regime específico (D6). */
@@ -1894,6 +1901,8 @@ function obsNota(f){
     else if(k==="E2")poe(a,"o valor de IBS ou CBS não confere com a base e a alíquota");
     else if(k==="E4")poe(a,"o total de IBS e CBS da nota não confere com a soma dos itens");
     else if(k==="C3")poe(c,"o regime tributário indicado na nota");
+    else if(k==="D2"&&/esperado 620/.test(d))poe(c,"o CST do combustível (a orientação é o CST 620, monofásico)");
+    else if(k==="D2"&&/não é combustível/.test(d))poe(c,"o produto que não é combustível e saiu com CST 620 (deve seguir a tributação própria)");
     else if(k==="D2"||k==="D3")poe(c,"o CST usado para o IBS e a CBS");
     else if(k==="D4")poe(c,"o enquadramento na alíquota reduzida (cClassTrib)");
     else if(k==="E3")poe(c,"a base de cálculo do IBS e da CBS");
@@ -1909,10 +1918,16 @@ function txtObs(f,zap){
     +(o.c.length?(o.a.length?"\n\nPedimos também que confiram com o setor fiscal ou a contabilidade:":"pedimos que confiram com o setor fiscal ou a contabilidade, antes das próximas emissões:")+li(o.c):"")+"\n\n";
 }
 function msgFicha(f,tipo){
-  const link=FICHA_URL+f.link,prazo=dataBR(foPrazo);
+  const link=foUrl(f),prazo=dataBR(prazoDe(f));
+  if(foEhPosto(f)){
+    if(tipo==="zap")return `Olá! Aqui é ${me.nome}, da RajaLog.\n\nA partir de *1º de março de 2027*, a CBS substitui o PIS e a Cofins, e a nota de combustível precisa trazer o *valor de IBS e CBS já cobrado na cadeia*. O comunicado em anexo explica o que muda, inclusive para Arla 32 e abastecimento com cartão.\n\nPedimos que sua empresa:\n• repasse o comunicado ao fiscal ou à contabilidade;\n• preencha o formulário online até *${prazo}*:\n👉 ${link}\n\n${txtObs(f,true)}*Por que pedimos:* o nosso crédito de imposto é o valor que estiver registrado na nota. Sem ele, a nota pode voltar para correção e atrasar o pagamento.\n\nDúvidas, é só responder por aqui ou escrever para ${MAIL_POSTO}. Obrigado!`;
+    return `Assunto: RajaLog | Notas de combustível com IBS e CBS: preencha o formulário até ${prazo}\n\nPrezado fornecedor,\n\nA partir de 1º de março de 2027, a CBS substitui o PIS e a Cofins, e a nota de combustível precisa trazer o valor de IBS e CBS já cobrado na cadeia. O comunicado em anexo explica o que muda nas notas para a RajaLog, inclusive de Arla 32 e de abastecimento com cartão.\n\nPedimos que sua empresa:\n\n• repasse o comunicado ao fiscal ou à contabilidade;\n• preencha o formulário online até ${prazo}:\n${link}\n\n${txtObs(f)}Por que pedimos: o nosso crédito de imposto é o valor que estiver registrado na nota. Sem ele, a nota pode voltar para correção e atrasar o pagamento.\n\nEm caso de dúvida, escreva para ${MAIL_POSTO}. Agradecemos a colaboração.\n\n${me.nome}\nSetor de Compras | RajaLog`;
+  }
   if(tipo==="zap")return `Olá! Aqui é ${me.nome}, da RajaLog.\n\nA partir de *1º de março de 2027*, as notas emitidas para a RajaLog devem seguir as novas regras de *IBS e CBS* da Reforma Tributária.\n\nPara atualizar seu cadastro, precisamos que sua empresa informe o *regime tributário de 2027* neste formulário (se for do Simples Nacional, também se é *híbrido*):\n👉 ${link}\n\n*Prazo:* ${prazo}\n\n${txtObs(f,true)}O comunicado anexo traz as orientações para a emissão das notas. Se puder, encaminhe ao seu fiscal ou contador.\n\nDúvidas, é só responder por aqui${me.email?` ou escrever para ${me.email}`:""}. Obrigado!`;
   return `Assunto: RajaLog | Reforma Tributária: preencha o formulário até ${prazo}\n\nPrezados,\n\nA partir de 1º de março de 2027, as notas fiscais emitidas para a RajaLog devem seguir as novas regras de IBS e CBS da Reforma Tributária.\n\nPara atualizar seu cadastro, pedimos que preencham o formulário abaixo até ${prazo}, informando o regime tributário da empresa em 2027. Quem é do Simples Nacional deve informar também se é ou não “Simples híbrido”:\n\n${link}\n\n${txtObs(f)}O comunicado anexo traz as orientações para a emissão das notas. Pedimos que o encaminhem ao setor fiscal ou à contabilidade.\n\nAs informações corretas evitam devolução de notas e atraso no pagamento.\n\nEm caso de dúvida, ${me.email?`escrevam para ${me.email}`:"respondam a este e-mail"}.\n\nAtenciosamente,\n${me.nome}\nRajaLog | Logística e Distribuição${me.email?`\n${me.email}`:""}`;
 }
+const mailDe=f=>foEhPosto(f)?`<p class="hint" style="margin:0">E-mails para dúvidas na mensagem: <b>${MAIL_POSTO}</b>.</p>`:me.email?`<p class="hint" style="margin:0">E-mail para dúvidas na mensagem: <b>${esc(me.email)}</b> (o do seu login).</p>`:`<div class="prob ALERTA"><b>Seu login está sem e-mail</b>A mensagem sai sem e-mail para dúvidas. Peça ao administrador para cadastrar em Usuários.</div>`;
+const pdfDe=f=>`Anexe o PDF: <b>${foEhPosto(f)?"Comunicado Postos e Distribuidoras":"Comunicado Fornecedores"}</b>.`;
 const obsTela=f=>obsNota(f)?`<div class="prob ALERTA" id="foObs" style="white-space:pre-line"><b>A mensagem vai levar esta observação</b>${esc(txtObs(f).trim())}</div>`
   :f.ult&&f.nivel!=="OK"&&f.nivel!=="SEM"?'<p class="hint" id="foObs" style="margin:0">A mensagem sai sem observação: o apontamento desta nota é para tratar com o Fiscal, não com o fornecedor.</p>':"";
 function respFicha(f){
@@ -1920,7 +1935,7 @@ function respFicha(f){
   const s=x=>/^(simples|mei)/i.test(x),dif=f.regime&&r.regime&&!/^Outro/.test(r.regime)&&s(f.regime)!==s(r.regime),li=(n,v)=>v?`<div><span>${n}</span>${esc(v)}</div>`:"";
   return `<div class="bloco"><h4>Resposta do fornecedor <small class="sub">em ${dataBR(r.em)} ${esc(hora(r.em))}</small></h4>
     ${dif?`<div class="prob ALERTA"><b>Regime diferente da nossa base</b>Na base está "${esc(f.regime)}". Confira com o Fiscal.</div>`:""}
-    <div class="facts">${li("Regime em 2027",r.regime+(r.regDet?": "+r.regDet:""))}${li("Pretende virar híbrido no 2º semestre",r.vira)}${li("Sistema emissor",r.sistema+(r.prev?", previsão "+dataBR(r.prev):""))}${li("Documentos",r.docs)}${li("Razão social",r.razao)}${li("CNPJ",r.cnpj)}${li("Quem preencheu",r.resp)}${li("E-mail",r.email)}${li("Telefone",r.tel)}${li("Contato fiscal / emissor",r.contato)}${li("Observações",r.obs)}</div>
+    <div class="facts">${li("Regime em 2027",r.regime+(r.regDet?": "+r.regDet:""))}${li("Pretende virar híbrido no 2º semestre",r.vira)}${li("Sistema emissor",r.sistema+(r.prev?", previsão "+dataBR(r.prev):""))}${li("Documentos",r.docs)}${li("Combustível com CST 620 e cClassTrib",r.comb)}${li("Arla 32 em item separado",r.arla)}${li("Cartão: NF-e do combustível",r.cartao)}${li("Razão social",r.razao)}${li("CNPJ",r.cnpj)}${li("Quem preencheu",r.resp)}${li("E-mail",r.email)}${li("Telefone",r.tel)}${li("Contato fiscal / emissor",r.contato)}${li("Observações",r.obs)}</div>
     ${r.cnd.length?`<div class="actions" style="margin:0">${r.cnd.map(c=>`<button type="button" class="sec" data-cnd="${c.i}">Baixar certidão ${esc(c.n.toLowerCase())} (validade ${dataBR(c.val)})</button>`).join("")}</div>`:""}</div>`;
 }
 const textoFicha=f=>f.ficha.pre?`<span class="nv OK">Ficha preenchida</span><div class="sub">${dataBR(f.ficha.pre)}</div>`:f.ficha.env?`<span class="nv ALERTA">Ficha enviada</span><div class="sub">${dataBR(f.ficha.env)}, falta preencher</div>`:`<span class="nv SEM">Ficha não enviada</span>`;
@@ -1948,12 +1963,13 @@ function detForn(f){
         <div><label for="foRegime">Regime que ele informou na ficha</label><select id="foRegime"><option value="">Ainda não informado</option>${op(f.ficha.regime&&!foReg.includes(f.ficha.regime)?[f.ficha.regime,...foReg]:foReg,f.ficha.regime)}</select></div>
         <div class="actions" style="margin:0"><button type="button" id="foSalvaF">Salvar ficha</button></div><p class="foErro" id="foErroF" role="alert" hidden></p>
         <h4>Formulário online</h4>
-        ${foCombust(f)?'<div class="prob ALERTA"><b>Não use esta mensagem aqui</b>Postos, distribuidoras e cartões de abastecimento recebem orientação específica, segundo o comunicado.</div>':""}
-        <div><label for="foPrazo">Prazo para o fornecedor responder</label><input type="date" id="foPrazo" value="${esc(foPrazo)}"></div>
+        ${foCartao(f)?'<div class="prob ALERTA"><b>Não use estas mensagens aqui</b>Operadora de cartão de abastecimento ainda não tem comunicado próprio.</div>':""}
+        <div><label for="foMod">Modelo da mensagem e do formulário</label><select id="foMod"><option value="">Geral (peças, materiais e serviços)</option><option value="c"${foEhPosto(f)?" selected":""}>Combustível (postos e distribuidoras)</option></select><p class="hint" id="foPdf" style="margin:4px 0 0">${pdfDe(f)}</p></div>
+        <div><label for="foPrazo">Prazo para o fornecedor responder</label><input type="date" id="foPrazo" value="${esc(prazoDe(f))}"></div>
         ${obsTela(f)}
         <div class="actions" style="margin:0"><button type="button" class="sec" data-msg="zap">Copiar para WhatsApp</button><button type="button" class="sec" data-msg="mail">Copiar para e-mail</button><button type="button" class="sec" data-msg="link">Copiar só o link</button></div>
-        ${f.link?`<div class="sub"><a href="${esc(FICHA_URL+f.link)}" target="_blank" rel="noopener" id="foLink">Abrir o formulário deste fornecedor</a></div>`:""}
-        ${me.email?`<p class="hint" style="margin:0">E-mail para dúvidas na mensagem: <b>${esc(me.email)}</b> (o do seu login).</p>`:`<div class="prob ALERTA"><b>Seu login está sem e-mail</b>A mensagem sai sem e-mail para dúvidas. Peça ao administrador para cadastrar em Usuários.</div>`}
+        ${f.link?`<div class="sub"><a href="${esc(foUrl(f))}" target="_blank" rel="noopener" id="foLink">Abrir o formulário deste fornecedor</a></div>`:""}
+        <div id="foMailBox">${mailDe(f)}</div>
         <p class="hint" style="margin:0">O link é só deste fornecedor. Depois de mandar, marque "Ficha enviada". Quando ele responder, a ficha fica preenchida sozinha.</p><p class="foErro" id="foErroL" role="alert" hidden></p>
       </div>
       <div class="bloco"><h4>Registrar tratativa</h4>
@@ -1985,10 +2001,11 @@ function ligarForn(f){
   };
   $("foSalvaF").onclick=()=>gravar("foSalvaF","foErroF",{ficha:{env:env.checked,pre:pre.checked,regime:reg.value}},`Ficha de ${f.nome} atualizada.`);
   $("foSalvaT").onclick=()=>gravar("foSalvaT","foErroT",{trat:{tipo:$("foTipo").value,txt:$("foTxt").value.trim()}},"Tratativa registrada.");
+  $("foMod").onchange=e=>{foModelo[f.raiz]=e.target.value==="c";$("foPdf").innerHTML=pdfDe(f);$("foMailBox").innerHTML=mailDe(f);$("foPrazo").value=prazoDe(f);const a=document.getElementById("foLink");if(a)a.href=foUrl(f)};
   $("foPrazo").onchange=e=>{foPrazo=e.target.value;try{localStorage.setItem("nf.ficha.prazo",foPrazo)}catch(x){}};
   $("foLista").querySelectorAll("[data-msg]").forEach(b=>b.onclick=async()=>{
     const er=m=>{const p=document.getElementById("foErroL");if(p){p.textContent=m;p.hidden=!m}},k=b.dataset.msg;er("");
-    if(k!=="link"&&!foPrazo){er("Escolha primeiro o prazo para o fornecedor responder.");$("foPrazo").focus();return}
+    if(k!=="link"&&!prazoDe(f)){er("Escolha primeiro o prazo para o fornecedor responder.");$("foPrazo").focus();return}
     if(!f.link){
       b.disabled=true;
       try{const r=await api("valFichaLinks");(VF||[]).forEach(x=>{if(r.links[x.raiz])x.link=r.links[x.raiz]})}catch(e){b.disabled=false;return er(e.message)}
@@ -1998,7 +2015,7 @@ function ligarForn(f){
       ids.forEach((i,n)=>$(i).value=g[0][n]);$("foEnv").checked=g[1];$("foPre").checked=g[2];$("foEnv").onchange();$("foRegime").value=g[3];
       const y=VF.find(x=>x.raiz===f.raiz);if(!y||!y.link)return er("Este fornecedor saiu da sua lista. Clique em Atualizar.");f=y;
     }
-    const txt=k==="link"?FICHA_URL+f.link:msgFicha(f,k);
+    const txt=k==="link"?foUrl(f):msgFicha(f,k);
     try{await navigator.clipboard.writeText(txt);aviso(k==="link"?"Link copiado.":"Mensagem copiada. Agora é só colar.")}
     catch(e){const p=document.getElementById("foErroL");p.textContent="O navegador não deixou copiar. Selecione o texto abaixo:";p.hidden=false;let a=document.getElementById("foCopia");if(!a){a=document.createElement("textarea");a.id="foCopia";a.readOnly=true;a.setAttribute("aria-label","Texto para copiar");p.after(a)}a.value=txt;a.focus();a.select()}
   });
@@ -2010,8 +2027,8 @@ function ligarForn(f){
 document.querySelectorAll("#foGrupos button").forEach(b=>b.onclick=()=>{foGrupo=b.dataset.g;foLim=50;foAberto="";render()});
 $("foLimpar").onclick=()=>{const l=VF;limparForn();VF=l;render()};
 $("foExportar").onclick=()=>{if(!VF||!foFilt.length)return aviso("Não há fornecedores na tela para exportar.",true);
-  baixar("Relatorio_fornecedores",csv(["Posição no gasto","Mais importante","Fornecedor","CNPJ","Gasto 2026 (R$)","Notas em 2026","Responsáveis","Categoria","Regime na base","Regime na ficha","Status da nota mais recente","Nota mais recente","Emissão","O que está errado","O que pedir","Andamento","Pretende virar híbrido no 2º semestre","Sistema emissor","Previsão de adequação","Contato na ficha","E-mail na ficha","Telefone na ficha","Ficha enviada em","Ficha preenchida em","Último registro"],
-    foFilt.map(f=>[f.pos||"",f.prior?"Sim":"",f.nome,f.cnpj,numCsv(f.gasto),f.qtd||"",f.pes.join(", "),f.cat,f.regime,f.ficha.regime,FNIVEL[f.nivel],f.ult?f.ult.doc+" "+f.ult.num:"",f.ult?dataBR(f.ult.em):"",f.ult?f.ult.erro:"",f.ult?f.ult.acao:"",f.sit,...(f.form?[f.form.vira,f.form.sistema,dataBR(f.form.prev),f.form.resp,f.form.email,f.form.tel]:["","","","","",""]),dataBR(f.ficha.env),dataBR(f.ficha.pre),f.trat[0]?`${dataBR(f.trat[0].quando)} ${f.trat[0].quem}: ${f.trat[0].txt}`:""])),foFilt.length,"fornecedores")};
+  baixar("Relatorio_fornecedores",csv(["Posição no gasto","Mais importante","Fornecedor","CNPJ","Gasto 2026 (R$)","Notas em 2026","Responsáveis","Categoria","Regime na base","Regime na ficha","Status da nota mais recente","Nota mais recente","Emissão","O que está errado","O que pedir","Andamento","Pretende virar híbrido no 2º semestre","Sistema emissor","Previsão de adequação","Combustível com CST 620 e cClassTrib","Arla 32 em item separado","Cartão: NF-e do combustível","Contato na ficha","E-mail na ficha","Telefone na ficha","Ficha enviada em","Ficha preenchida em","Último registro"],
+    foFilt.map(f=>[f.pos||"",f.prior?"Sim":"",f.nome,f.cnpj,numCsv(f.gasto),f.qtd||"",f.pes.join(", "),f.cat,f.regime,f.ficha.regime,FNIVEL[f.nivel],f.ult?f.ult.doc+" "+f.ult.num:"",f.ult?dataBR(f.ult.em):"",f.ult?f.ult.erro:"",f.ult?f.ult.acao:"",f.sit,...(f.form?[f.form.vira,f.form.sistema,dataBR(f.form.prev),f.form.comb,f.form.arla,f.form.cartao,f.form.resp,f.form.email,f.form.tel]:Array(9).fill("")),dataBR(f.ficha.env),dataBR(f.ficha.pre),f.trat[0]?`${dataBR(f.trat[0].quando)} ${f.trat[0].quem}: ${f.trat[0].txt}`:""])),foFilt.length,"fornecedores")};
 
 /* ---------- Encerradas e Alterações: listas buscadas no servidor por período; os outros filtros são na hora ---------- */
 const DIAS_ENC=30,DIAS_HIST=7;

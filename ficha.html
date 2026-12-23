@@ -79,10 +79,27 @@ button{font:inherit;font-weight:700;padding:13px 26px;border:0;border-radius:5px
       <label class="op"><input type="radio" name="sistema" value="Ainda não emite"> Ainda não emite</label>
       <div class="sub" id="prevBox" hidden><label class="t" for="prev">Previsão de adequação</label><input id="prev" type="date"></div>
     </div></fieldset>
-    <fieldset><legend>5. Certidões de regularidade fiscal (só quando solicitadas)</legend><p class="nota">Preencha apenas se a RajaLog pediu as certidões. Envie em PDF, até 5 MB cada.</p><div id="cnds"></div></fieldset>
+    <fieldset id="gPosto" hidden><legend>5. Combustível, Arla 32 e cartão de abastecimento</legend><div>
+      <div class="perg" id="g_comb" role="radiogroup" aria-labelledby="t_comb" style="border-top:0;margin-top:0"><b id="t_comb">Combustível: a nota sai com CST 620 e cClassTrib?</b>
+        <label class="op"><input type="radio" name="comb" value="sim"> Sim</label>
+        <div class="sub" id="combCodBox" hidden><label class="t" for="combCod">Código cClassTrib (opcional, 6 números)</label><input id="combCod" inputmode="numeric" maxlength="6"></div>
+        <label class="op"><input type="radio" name="comb" value="nao"> Não</label>
+        <label class="op"><input type="radio" name="comb" value="nv"> Não vendemos combustível</label></div>
+      <div class="perg" id="g_arla" role="radiogroup" aria-labelledby="t_arla"><b id="t_arla">Arla 32: sai em item separado do combustível, com cClassTrib próprio?</b>
+        <label class="op"><input type="radio" name="arla" value="sim"> Sim</label>
+        <div class="sub" id="arlaCodBox" hidden><label class="t" for="arlaCod">Código cClassTrib (opcional, 6 números)</label><input id="arlaCod" inputmode="numeric" maxlength="6"></div>
+        <label class="op"><input type="radio" name="arla" value="nao"> Não</label>
+        <label class="op"><input type="radio" name="arla" value="nv"> Não vendemos Arla 32</label></div>
+      <div class="perg" id="g_cartao" role="radiogroup" aria-labelledby="t_cartao"><b id="t_cartao">Pagamento com cartão de abastecimento: sua empresa emite a NF-e do combustível para a RajaLog?</b>
+        <label class="op"><input type="radio" name="cartao" value="sim"> Sim</label>
+        <div class="sub" id="cartoesBox" hidden><label class="t" for="cartoes">Quais cartões? (opcional)</label><input id="cartoes" maxlength="120"></div>
+        <label class="op"><input type="radio" name="cartao" value="nao"> Não</label>
+        <label class="op"><input type="radio" name="cartao" value="nv"> Não aceitamos cartão de abastecimento</label></div>
+    </div></fieldset>
+    <fieldset id="gCnd"><legend>5. Certidões de regularidade fiscal (só quando solicitadas)</legend><p class="nota">Preencha apenas se a RajaLog pediu as certidões. Envie em PDF, até 5 MB cada.</p><div id="cnds"></div></fieldset>
     <fieldset><legend>6. Observações (opcional)</legend><div><label class="t" for="obs">Se quiser, acrescente alguma informação</label><textarea id="obs" maxlength="1000"></textarea></div></fieldset>
     <label class="op"><input type="checkbox" id="declara"> <span>Declaro que as informações são verdadeiras e que respondo pela empresa neste formulário.</span></label>
-    <p class="nota"><b>Proteção de dados pessoais:</b> os dados pessoais coletados destinam-se exclusivamente ao cadastro, cumprimento de obrigação fiscal (LC nº 214/2025) e gestão comercial da RajaLog (arts. 7º, II, V e IX da Lei nº 13.709/2018), mantidos pelo prazo legal. Contato: <a href="mailto:compras@grupomirandacoelho.com.br">compras@grupomirandacoelho.com.br</a>.</p>
+    <p class="nota"><b>Proteção de dados pessoais:</b> os dados pessoais coletados destinam-se exclusivamente ao cadastro, cumprimento de obrigação fiscal (LC nº 214/2025) e gestão comercial da RajaLog (arts. 7º, II, V e IX da Lei nº 13.709/2018), mantidos pelo prazo legal. Contato: <span id="mailContato"><a href="mailto:compras@grupomirandacoelho.com.br">compras@grupomirandacoelho.com.br</a></span>.</p>
     <p class="erro" id="erro" role="alert" hidden></p>
     <button id="enviar">Enviar formulário</button>
   </form>
@@ -92,10 +109,13 @@ const API_URL="https://script.google.com/macros/s/AKfycbyzPTj_se8hwytJeJZGOZpD-e
 const REGIMES=["Simples Nacional","Lucro Presumido","Lucro Real","MEI","Outro / regime específico"];
 const CND=["Federal (Receita Federal e PGFN)","Estadual (Secretaria da Fazenda do estado da sede)","Municipal (prefeitura do município da sede)"];
 const $=id=>document.getElementById(id),val=id=>$(id).value.trim(),marc=n=>(document.querySelector(`[name=${n}]:checked`)||{}).value||"";
-const codigo=()=>window.__codigo||location.hash.slice(1);
+/* o link termina em "-c" para postos e distribuidoras */
+const bruto=()=>window.__codigo||location.hash.slice(1),codigo=()=>bruto().split("-")[0],posto=()=>/-c$/.test(bruto()),QP=[["comb","combCod"],["arla","arlaCod"],["cartao","cartoes"]];
+$("gPosto").hidden=!posto();$("gCnd").hidden=posto();
+if(posto())$("mailContato").innerHTML=["combustiveis@grupomirandacoelho.com.br","joao.oliveira@grupomirandacoelho.com.br"].map(e=>`<a href="mailto:${e}">${e}</a>`).join(" ou ");
 $("regimes").innerHTML=REGIMES.map(r=>`<label class="op"><input type="radio" name="regime" value="${r}"> ${r}</label>`).join("");
 $("cnds").innerHTML=CND.map((n,i)=>`<div class="cnd"><div><label class="t" for="arq${i}">${n}</label><input type="file" id="arq${i}" accept=".pdf,application/pdf"></div><div><label class="t" for="val${i}">Validade</label><input type="date" id="val${i}"></div></div>`).join("");
-$("ficha").addEventListener("change",()=>{$("simples").hidden=marc("regime")!==REGIMES[0];$("gVira").hidden=marc("hibrido")!=="nao";$("detBox").hidden=marc("regime")!==REGIMES[4];$("docOBox").hidden=!$("docO").checked;$("prevBox").hidden=marc("sistema")!=="Ainda não emite"});
+$("ficha").addEventListener("change",()=>{QP.forEach(([n,c])=>$(c+"Box").hidden=marc(n)!=="sim");$("simples").hidden=marc("regime")!==REGIMES[0];$("gVira").hidden=marc("hibrido")!=="nao";$("detBox").hidden=marc("regime")!==REGIMES[4];$("docOBox").hidden=!$("docO").checked;$("prevBox").hidden=marc("sistema")!=="Ainda não emite"});
 async function api(acao,d){let r;try{r=await(await fetch(API_URL,{method:"POST",body:JSON.stringify({acao,codigo:codigo(),...d})})).json()}catch(e){throw new Error("Não foi possível falar com a RajaLog agora. Verifique a internet e tente de novo.")}if(!r.ok)throw new Error(r.erro);return r}
 const so=id=>["espera","semLink","pronto","ficha"].forEach(x=>$(x).hidden=x!==id);
 async function abrir(){
@@ -115,6 +135,10 @@ function conferir(){
   falta(r===REGIMES[0]&&!marc("hibrido"),"gHib","Informe se a empresa é Simples híbrido no 1º semestre de 2027.");falta(r===REGIMES[0]&&marc("hibrido")==="nao"&&!marc("vira"),"gVira","Informe se pretende virar híbrido no 2º semestre de 2027.");
   falta(!document.querySelector("[name=docs]:checked")&&!$("docO").checked,"gDocs","Marque os documentos que sua empresa emite.");falta($("docO").checked&&!val("docOutro"),"docOutro","Informe qual é o outro documento.");
   falta(!marc("sistema"),"gSistema","Marque a preparação do sistema emissor.");falta(marc("sistema")==="Ainda não emite"&&!val("prev"),"prev","Informe a previsão de adequação.");
+  if(posto()){
+    falta(!marc("comb"),"g_comb","Informe se a nota do combustível sai com CST 620 e cClassTrib.");falta(!marc("arla"),"g_arla","Informe se o Arla 32 sai em item separado, com cClassTrib.");falta(!marc("cartao"),"g_cartao","Informe se emite a NF-e do combustível quando o pagamento é por cartão.");
+    [["comb","combCod","do combustível"],["arla","arlaCod","do Arla 32"]].forEach(([n,c,x])=>falta(marc(n)==="sim"&&val(c)&&!/^\d{6}$/.test(val(c)),c,`O cClassTrib ${x} tem 6 números.`));
+  }
   CND.forEach((n,i)=>{const f=$("arq"+i).files[0],k=n.split(" ")[0].toLowerCase();if(f){falta(!/\.pdf$/i.test(f.name),"arq"+i,`A certidão ${k} precisa ser PDF.`);falta(f.size>5*1024*1024,"arq"+i,`A certidão ${k} passa de 5 MB.`);falta(!val("val"+i),"val"+i,`Informe a validade da certidão ${k}.`)}else falta(val("val"+i),"arq"+i,`Anexe o PDF da certidão ${k}.`)});
   falta(!$("declara").checked,"declara","Confirme a declaração no fim do formulário.");
   return e;
@@ -126,7 +150,7 @@ $("ficha").onsubmit=async ev=>{
   const b=$("enviar");b.disabled=true;b.textContent="Enviando…";
   try{
     const cnd=await Promise.all(CND.map(async(n,i)=>{const f=$("arq"+i).files[0];return f?{val:val("val"+i),arq:await lerPdf(f)}:null}));
-    await api("valFichaEnviar",{ficha:{razao:val("razao"),cnpj:val("cnpj"),resp:val("resp"),email:val("email"),tel:val("tel"),contato:val("contato"),regime:marc("regime"),regDet:val("det"),hibrido:marc("hibrido"),vira:marc("vira"),docs:[...document.querySelectorAll("[name=docs]:checked")].map(x=>x.value),docOutro:$("docO").checked?val("docOutro"):"",sistema:marc("sistema"),prev:val("prev"),cnd,obs:val("obs"),declara:$("declara").checked}});
+    await api("valFichaEnviar",{ficha:{razao:val("razao"),cnpj:val("cnpj"),resp:val("resp"),email:val("email"),tel:val("tel"),contato:val("contato"),regime:marc("regime"),regDet:val("det"),hibrido:marc("hibrido"),vira:marc("vira"),docs:[...document.querySelectorAll("[name=docs]:checked")].map(x=>x.value),docOutro:$("docO").checked?val("docOutro"):"",sistema:marc("sistema"),prev:val("prev"),cnd,...(posto()?{tipo:"combustivel",...Object.fromEntries(QP.flatMap(([n,c])=>[[n,marc(n)],[c,marc(n)==="sim"?val(c):""]]))}:{}),obs:val("obs"),declara:$("declara").checked}});
     so("pronto");scrollTo(0,0);$("pronto").focus();
   }catch(x){$("erro").textContent=x.message;$("erro").hidden=false}
   b.disabled=false;b.textContent="Enviar formulário";

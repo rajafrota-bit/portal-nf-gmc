@@ -250,6 +250,15 @@ table.eq.txt .sub{color:var(--mut);font-size:12px}
 .linha .sub{color:var(--mut);font-size:12px}
 .foErro{color:var(--err);font-weight:600;margin:0}
 @media (max-width:900px){.gforn{display:grid;grid-template-columns:1fr 1fr}.forn>button.cab{grid-template-columns:36px 1fr}.forn>button.cab>:nth-child(n+3){grid-column:2}.forn .val{text-align:left}.det .row2{grid-template-columns:1fr}}
+.indic{display:grid;gap:12px;margin-bottom:12px;padding:14px 16px}.indic h2{margin:0;font-size:15px}.indic h2 small{color:var(--mut);font-weight:400}
+.indic .imed{display:grid;grid-template-columns:1fr 1fr;gap:12px 28px}.indic .ilin{display:flex;justify-content:space-between;align-items:baseline}.indic .ilin span{color:var(--mut);font-size:13px}.indic .ilin b{font-size:24px;font-weight:600}
+.indic .sub{color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums}.indic>.sec{justify-self:start}
+.fbarra{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.fbarra i{display:block;height:100%;border-radius:99px;background:var(--destaque)}.fbarra.resp i{background:var(--ok)}
+.icel{display:flex;gap:8px;align-items:baseline;justify-content:space-between;font-variant-numeric:tabular-nums;white-space:nowrap;margin-bottom:4px}
+.igr{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;align-content:start}.igr h3{grid-column:1/-1;margin:0;font-size:13px}.igr h3 small{color:var(--mut);font-weight:400}
+.itab{min-width:760px}.itab .fbarra{height:5px}.itab td:not(:first-child){width:21%}
+.ilink{all:unset;cursor:pointer;font-weight:600;text-decoration:underline;text-underline-offset:3px}.ilink:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+@media (max-width:900px){.indic .imed{grid-template-columns:1fr}}
 </style>
 <div id="app" hidden>
   <aside>
@@ -441,6 +450,7 @@ table.eq.txt .sub{color:var(--mut);font-size:12px}
         <div class="kpi"><span>Com problema e sem tratativa</span><b id="foSem">0</b></div>
         <div class="kpi"><span>Fichas: enviadas / preenchidas</span><b id="foFic">0 / 0</b></div>
       </div>
+      <div class="card indic" id="foInd" hidden></div>
       <div class="filtros">
         <div class="curto" id="foPesBox"><label for="foPes">Responsável</label><select id="foPes"></select></div>
         <div><label for="foBusca">Fornecedor</label><input id="foBusca" placeholder="Nome ou CNPJ"></div>
@@ -1847,7 +1857,7 @@ $("fMan").addEventListener("submit",async e=>{e.preventDefault();if(!V)return;co
 /* ---------- Fornecedores: gasto do ano, status da nota mais recente, ficha de cadastro e tratativas ---------- */
 const FNIVEL={OK:"NF OK",ALERTA:"NF com alerta",ERRO:"NF incorreta",SEM:"Sem nota recente"};
 let foSeq=0,foErro="",foBusca=false,foLim=50,foGrupo="",foAberto="",foFilt=[],foTipos=[],foReg=[],foBase=true;
-function limparForn(){["foPes","foBusca","foFicha","foSit","foCat"].forEach(id=>$(id).value="");$("foPrior").checked=false;foGrupo="";foAberto="";foLim=50;foSeq++;foBusca=false;foErro="";VF=null}
+function limparForn(){["foPes","foBusca","foFicha","foSit","foCat"].forEach(id=>$(id).value="");$("foPrior").checked=false;foGrupo="";foAberto="";foLim=50;foIndAb=false;foSeq++;foBusca=false;foErro="";VF=null}
 async function carregarForn(){
   const v=++foSeq;foBusca=true;foErro="";
   let l=[],e1="";
@@ -1856,9 +1866,42 @@ async function carregarForn(){
   VF=l.sort((a,b)=>(a.pos||1e9)-(b.pos||1e9)||a.nome.localeCompare(b.nome,"pt-BR"));foErro=e1;foBusca=false;
   if(ativo==="forn")render();
 }
+/* indicador dos formulários, por quantidade de fornecedores e por valor (gasto de 2026):
+   enviados sobre o total; respondidos sobre os enviados. ADM vê o geral e cada pessoa; comprador vê só o dele.
+   Só segue o filtro "Só os mais importantes". */
+let foIndAb=false;
+function contaFic(l){
+  const r=l.filter(f=>f.ficha.pre),e=l.filter(f=>f.ficha.env||f.ficha.pre),g=x=>x.reduce((s,f)=>s+(f.gasto||0),0);
+  return {t:l.length,e:e.length,r:r.length,vt:g(l),ve:g(e),vr:g(r)};
+}
+function pctFic(n,d){if(!d)return "–";const p=100*n/d;return (p>0&&p<10?Math.max(.1,Math.floor(p*10+1e-9)/10):Math.floor(p+1e-9)).toLocaleString("pt-BR")+"%"}
+const brlCurto=v=>v>=1e6?"R$ "+(v/1e6).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+" mi":v>=1e3?"R$ "+Math.round(v/1e3).toLocaleString("pt-BR")+" mil":"R$ "+Math.round(v).toLocaleString("pt-BR");
+const barraFic=(n,d,c)=>`<div class="fbarra ${c}" aria-hidden="true"><i style="width:${d?100*n/d:0}%"></i></div>`;
+function renderIndic(){
+  const adm=E().gestor,eu=E().pessoa,pr=$("foPrior").checked,todos=VF.filter(f=>!pr||f.prior),l=adm?todos:todos.filter(f=>eu&&f.pes.includes(eu)),x=$("foInd");
+  x.hidden=!!foErro||(!adm&&(E().fiscal||!VF.some(f=>eu&&f.pes.includes(eu))));if(x.hidden)return;
+  const c=contaFic(l),med=(t,n,d,cl,sub)=>`<div><div class="ilin"><span>${t}</span><b>${pctFic(n,d)}</b></div>${barraFic(n,d,cl)}<div class="sub">${sub}</div></div>`;
+  const grupo=(t,cl,n,d,vn,vd,nome,vazio)=>`<div class="igr"><h3>${t}</h3>${med("Quantidade",n,d,cl,d?`${n} de ${d} ${nome}`:vazio)}${med("Valor",vn,vd,cl,vd?`${brlCurto(vn)} de ${brlCurto(vd)}`:d?"sem gasto registrado em 2026":vazio)}</div>`;
+  let tab="";
+  if(adm){
+    const ps=unicos(todos.flatMap(f=>f.pes)).map(p=>({p,...contaFic(todos.filter(f=>f.pes.includes(p)))})).sort((a,b)=>b.vt-a.vt||b.t-a.t||a.p.localeCompare(b.p,"pt-BR")),sr=contaFic(todos.filter(f=>!f.pes.length));
+    if(sr.t)ps.push({p:"",...sr});
+    const cel=(n,d,cl,m)=>`<td><div class="icel"><b>${pctFic(n,d)}</b><span class="sub">${d?`${m?brlCurto(n):n} de ${m?brlCurto(d):d}`:""}</span></div>${barraFic(n,d,cl)}</td>`;
+    tab=`<button type="button" class="sec" id="foIndBt" aria-expanded="${foIndAb}" aria-controls="foIndTab">${foIndAb?"Ocultar":"Ver"} por responsável</button>
+    <div class="rolar" id="foIndTab"${foIndAb?"":" hidden"}><table class="eq txt itab"><thead><tr><th rowspan="2">Responsável</th><th colspan="2" scope="colgroup">Enviados</th><th colspan="2" scope="colgroup">Respondidos (dos enviados)</th></tr><tr><th>Quantidade</th><th>Valor</th><th>Quantidade</th><th>Valor</th></tr></thead><tbody>${ps.map(q=>`<tr><td>${q.p?`<button type="button" class="ilink" data-p="${esc(q.p)}" title="Ver os fornecedores de ${esc(q.p)}">${esc(q.p)}</button>`:"Sem responsável"}</td>${cel(q.e,q.t,"env")}${cel(q.ve,q.vt,"env",1)}${cel(q.r,q.e,"resp")}${cel(q.vr,q.ve,"resp",1)}</tr>`).join("")}</tbody></table>
+    <p class="hint">Do maior para o menor valor de compras. O valor é o gasto total com o fornecedor em 2026. Quem tem mais de um responsável conta para cada um deles; por isso a soma das pessoas passa do geral.</p></div>`;
+  }
+  x.innerHTML=`<h2>${adm?"Formulários: geral":"Meus formulários"}${pr?" <small>só os mais importantes</small>":""}</h2>
+    <div class="imed">${grupo("Enviados","env",c.e,c.t,c.ve,c.vt,c.t===1?"fornecedor":"fornecedores","nenhum fornecedor")}${grupo("Respondidos <small>(dos enviados)</small>","resp",c.r,c.e,c.vr,c.ve,c.e===1?"enviado":"enviados","nenhum enviado ainda")}</div>${tab}`;
+  if(adm){
+    $("foIndBt").onclick=()=>{foIndAb=!foIndAb;renderIndic();$("foIndBt").focus()};
+    x.querySelectorAll(".ilink").forEach(b=>b.onclick=()=>{$("foPes").value=b.dataset.p;foLim=50;foAberto="";render();$("foPes").focus()});
+  }
+}
 function renderForn(){
   $("foPesBox").hidden=!veEquipe();
-  if(!VF){$("foResumo").textContent="Carregando…";$("foLista").innerHTML="";if(!foBusca)carregarForn();return}
+  if(!VF){$("foResumo").textContent="Carregando…";$("foLista").innerHTML="";$("foInd").hidden=true;if(!foBusca)carregarForn();return}
+  renderIndic();
   opcoes("foPes","Todos",unicos(VF.flatMap(f=>f.pes)));opcoes("foCat","Todas",unicos(VF.map(f=>f.cat)));
   const pe=$("foPes").value,b=sem($("foBusca").value),bd=digs($("foBusca").value),fi=$("foFicha").value,si=$("foSit").value,ca=$("foCat").value,pr=$("foPrior").checked;
   const base=VF.filter(f=>(!pe||f.pes.includes(pe))&&(!b||sem(f.nome).includes(b)||(bd.length>3&&digs(f.cnpj).includes(bd)))&&(!fi||(fi==="nao"?!f.ficha.env:fi==="env"?f.ficha.env&&!f.ficha.pre:!!f.ficha.pre))&&(!si||f.sit===si)&&(!ca||f.cat===ca)&&(!pr||f.prior));

@@ -2016,7 +2016,11 @@ function detForn(f){
         ${f.link?`<div class="sub"><a href="${esc(foUrl(f))}" target="_blank" rel="noopener" id="foLink">Abrir o formulário deste fornecedor</a></div>`:""}
         <div id="foMailBox">${mailDe(f)}</div>
         <p class="hint" style="margin:0">O link é só deste fornecedor. Depois de mandar, marque "Ficha enviada". Quando ele responder, a ficha fica preenchida sozinha.</p><p class="foErro" id="foErroL" role="alert" hidden></p>
-      </div>`:`<div class="bloco"><h4>Ficha de cadastro</h4><div>${textoFicha(f)}</div><div class="prob pok" id="foOutro"><b>Quem envia o formulário é ${esc(f.pes[0])}</b>Cada CNPJ recebe um formulário só, do responsável principal. As suas notas deste fornecedor continuam com você, e você pode registrar tratativas ao lado.</div></div>`}
+      </div>`:`<div class="bloco"><h4>Ficha de cadastro</h4>
+        <label class="op"><input type="checkbox" id="foEnv"${f.ficha.env?" checked":""}${f.ficha.pre||(f.ficha.env&&f.ficha.envPor!==me.nome)?" disabled":""}> <span>Ficha enviada${f.ficha.env?` <small class="sub">em ${dataBR(f.ficha.env)} por ${esc(f.ficha.envPor)}</small>`:""}</span></label>
+        ${f.ficha.pre?`<div>${textoFicha(f)}</div>`:""}
+        <div class="actions" style="margin:0"><button type="button" id="foSalvaF"${f.ficha.pre||(f.ficha.env&&f.ficha.envPor!==me.nome)?" disabled":""}>Salvar ficha</button></div><p class="foErro" id="foErroF" role="alert" hidden></p>
+        <div class="prob pok" id="foOutro"><b>O responsável principal deste CNPJ é ${esc(f.pes[0])}</b>Cada CNPJ recebe um formulário só. Se foi você quem mandou, marque "Ficha enviada" para ninguém mandar de novo.</div></div>`}
       <div class="bloco"><h4>Registrar tratativa</h4>
         <div><label for="foTipo">Como foi o contato</label><select id="foTipo"><option value="">Escolha…</option>${op(foTipos,"")}</select></div>
         <div><label for="foTxt">O que foi tratado</label><textarea id="foTxt" maxlength="500" placeholder="Ex.: falei com o faturamento; a próxima nota já sai com IBS/CBS"></textarea></div>
@@ -2029,7 +2033,7 @@ function detForn(f){
   </div>`;
 }
 function ligarForn(f){
-  const meu=!!document.getElementById("foEnv"),env=meu?$("foEnv"):{},pre=meu?$("foPre"):{},reg=meu?$("foRegime"):{};
+  const meu=f.envia,env=$("foEnv"),pre=meu?$("foPre"):{},reg=meu?$("foRegime"):{};
   const trava=()=>{pre.disabled=!env.checked;if(!env.checked)pre.checked=false;reg.disabled=!pre.checked;if(!pre.checked)reg.value=""};
   if(meu){env.onchange=pre.onchange=trava;trava()}
   const gravar=async(bt,er,dados,ok)=>{
@@ -2040,11 +2044,12 @@ function ligarForn(f){
     /* o que estava preenchido no outro quadro, ainda sem salvar, continua lá */
     const g=dados.ficha?{foTipo:$("foTipo").value,foTxt:$("foTxt").value}:null,c=dados.trat?[env.checked,pre.checked,reg.value]:null;
     aviso(r.nada?"Nada mudou.":ok);render();
-    if(!document.getElementById("foEnv")||!meu)return;
+    if(!document.getElementById("foEnv"))return;
     if(g)Object.keys(g).forEach(k=>$(k).value=g[k]);
-    if(c){$("foEnv").checked=c[0];$("foPre").checked=c[1];$("foEnv").onchange();$("foRegime").value=c[2]}
+    if(c&&!meu)$("foEnv").checked=c[0];
+    if(c&&meu){$("foEnv").checked=c[0];$("foPre").checked=c[1];$("foEnv").onchange();$("foRegime").value=c[2]}
   };
-  if(meu)$("foSalvaF").onclick=()=>gravar("foSalvaF","foErroF",{ficha:{env:env.checked,pre:pre.checked,regime:reg.value}},`Ficha de ${f.nome} atualizada.`);
+  $("foSalvaF").onclick=()=>gravar("foSalvaF","foErroF",{ficha:{env:env.checked,pre:meu?pre.checked:!!f.ficha.pre,regime:meu?reg.value:f.ficha.regime}},`Ficha de ${f.nome} atualizada.`);
   $("foSalvaT").onclick=()=>gravar("foSalvaT","foErroT",{trat:{tipo:$("foTipo").value,txt:$("foTxt").value.trim()}},"Tratativa registrada.");
   if(meu)$("foMod").onchange=e=>{foModelo[f.raiz]=e.target.value==="c";$("foPdf").innerHTML=pdfDe(f);$("foMailBox").innerHTML=mailDe(f);$("foPrazo").value=prazoDe(f);const a=document.getElementById("foLink");if(a)a.href=foUrl(f)};
   if(meu)$("foPrazo").onchange=e=>{foPrazo=e.target.value;try{localStorage.setItem("nf.ficha.prazo",foPrazo)}catch(x){}};
